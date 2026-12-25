@@ -1,0 +1,23 @@
+# add -Wall to try to catch everything we can.
+ccflags-y += -Wall
+# Vendor code keeps several computed-but-unused locals.
+ccflags-y += -Wno-unused-but-set-variable
+ccflags-y += -I$(srctree)/techpack/audio/include
+ccflags-y += -I$(srctree)/techpack/audio/include/uapi/
+
+ifdef CONFIG_SND_SOC_AW87XXX
+AW87XXX_OBJS += aw87xxx.o
+AW87XXX_OBJS += aw87xxx_device.o
+AW87XXX_OBJS += aw87xxx_monitor.o
+AW87XXX_OBJS += aw87xxx_bin_parse.o
+AW87XXX_OBJS += aw87xxx_dsp.o
+AW87XXX_OBJS += aw87xxx_acf_bin.o
+endif
+
+obj-$(CONFIG_SND_SOC_AW87XXX) += aw87xxx_dlkm.o
+aw87xxx_dlkm-y := $(AW87XXX_OBJS)
+
+# Vendor code full of one-element "flexible" arrays (e.g.
+# cam_cmd_power.power_settings[1]); the GKI UBSAN bounds trap panicked on
+# them.  The vendor kernels never had UBSAN.
+UBSAN_SANITIZE := n

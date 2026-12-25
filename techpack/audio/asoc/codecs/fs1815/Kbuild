@@ -1,0 +1,20 @@
+# add -Wall to try to catch everything we can.
+ccflags-y += -Wall
+ccflags-y += -I$(srctree)/techpack/audio/include
+ccflags-y += -I$(srctree)/techpack/audio/include/uapi/
+
+ifdef CONFIG_SND_SOC_FS1815
+FS1815_OBJS += fs1815.o
+FS1815_OBJS += fsm_core.o
+FS1815_OBJS += fsm_firmware.o
+FS1815_OBJS += fsm_i2c.o
+FS1815_OBJS += fsm_misc.o
+endif
+
+obj-$(CONFIG_SND_SOC_FS1815) += fs1815_dlkm.o
+fs1815_dlkm-y := $(FS1815_OBJS)
+
+# Vendor code full of one-element "flexible" arrays (e.g.
+# cam_cmd_power.power_settings[1]); the GKI UBSAN bounds trap panicked on
+# them.  The vendor kernels never had UBSAN.
+UBSAN_SANITIZE := n

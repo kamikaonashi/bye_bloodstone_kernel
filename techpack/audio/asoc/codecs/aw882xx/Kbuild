@@ -1,0 +1,14 @@
+# add -Wall to try to catch everything we can.
+ccflags-y += -Wall
+ccflags-y += -I$(srctree)/techpack/audio/include
+ccflags-y += -I$(srctree)/techpack/audio/include/uapi/
+
+ccflags-y += -DCONFIG_AW882XX_CODEC -DCONFIG_AW882XX_DSP
+
+aw882xx_k419-objs = aw882xx.o
+obj-m += aw882xx_k419.o
+
+# Vendor code full of one-element "flexible" arrays (e.g.
+# cam_cmd_power.power_settings[1]); the GKI UBSAN bounds trap panicked on
+# them.  The vendor kernels never had UBSAN.
+UBSAN_SANITIZE := n

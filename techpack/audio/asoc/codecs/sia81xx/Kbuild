@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-only
+obj-$(CONFIG_QTI_AUDIO_HOLI) += xm_sia81xx.o
+xm_sia81xx-y := sipa.o sipa_regmap.o sipa_aux_dev_if.o sipa_set_vdd.o \
+	sipa_parameter.o sipa_tuning_cmd.o sipa_cal_spk.o sipa_timer_task.o sipa_afe.o
+ccflags-y += -DPLATFORM_TYPE_QCOM -DSIPA_COMPILE_TO_MODULE
+
+# Vendor code full of one-element "flexible" arrays (e.g.
+# cam_cmd_power.power_settings[1]); the GKI UBSAN bounds trap panicked on
+# them.  The vendor kernels never had UBSAN.
+UBSAN_SANITIZE := n

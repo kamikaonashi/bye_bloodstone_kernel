@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config QTI_AUDIO_HOLI
+	tristate "Retained holi APR/Q6 audio stack"
+	depends on SND_SOC && ARCH_QCOM && RPMSG && QCOM_Q6V5_PAS
+	depends on !QCOM_APR && !SOUNDWIRE
+	select SND_SOC_COMPRESS
+	select SND_HWDEP
+	select REGMAP_MMIO
+	select REGMAP_I2C
+	select QCOM_PDR_HELPERS
+	help
+	  Qualcomm audio driver with the WCD937x/938x and bolero codecs, legacy
+	  SoundWire and the moonstone SIA8159 analog amplifier.
