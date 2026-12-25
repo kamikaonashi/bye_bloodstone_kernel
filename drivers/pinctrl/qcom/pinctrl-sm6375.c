@@ -1499,6 +1499,16 @@ static const struct msm_pinctrl_soc_data sm6375_tlmm = {
 
 static int sm6375_tlmm_probe(struct platform_device *pdev)
 {
+	static const int moonstone_reserved_gpios[] = { 13, 14, 15, 16, -1 };
+	struct msm_pinctrl_soc_data *soc;
+
+	if (of_machine_is_compatible("xiaomi,moonstone")) {
+		soc = devm_kmemdup(&pdev->dev, &sm6375_tlmm, sizeof(*soc), GFP_KERNEL);
+		if (!soc)
+			return -ENOMEM;
+		soc->reserved_gpios = moonstone_reserved_gpios;
+		return msm_pinctrl_probe(pdev, soc);
+	}
 	return msm_pinctrl_probe(pdev, &sm6375_tlmm);
 }
 
