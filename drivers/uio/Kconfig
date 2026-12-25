@@ -176,4 +176,10 @@ config UIO_PCI_GENERIC_SVA
 	  This driver binds to PCI devices and exposes them to userspace
 	  via the UIO framework.
 
+config UIO_MSM_SHAREDMEM
+	tristate "MSM shared memory driver"
+	help
+	  Exposes the modem rmtfs shared memory as a UIO device (rmt_storage)
+	  and assigns it to the modem (and NAV) VMs.  From the 6.1 tree.
+
 endif
