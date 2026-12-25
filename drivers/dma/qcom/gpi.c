@@ -717,11 +717,11 @@ static int gpi_send_cmd(struct gpii *gpii, struct gchan *gchan,
 static inline void gpi_write_ch_db(struct gchan *gchan,
 				   struct gpi_ring *ring, void *wp)
 {
-	struct gpii *gpii = gchan->gpii;
 	phys_addr_t p_wp;
 
 	p_wp = to_physical(ring, wp);
-	gpi_write_reg(gpii, gchan->ch_cntxt_db_reg, p_wp);
+	/* Make sure the TREs are visible first */
+	writel(p_wp, gchan->ch_cntxt_db_reg);
 }
 
 /* program event ring DB register */
@@ -731,7 +731,7 @@ static inline void gpi_write_ev_db(struct gpii *gpii,
 	phys_addr_t p_wp;
 
 	p_wp = ring->phys_addr + (wp - ring->base);
-	gpi_write_reg(gpii, gpii->ev_cntxt_db_reg, p_wp);
+	writel(p_wp, gpii->ev_cntxt_db_reg);
 }
 
 /* process transfer completion interrupt */
@@ -1082,6 +1082,8 @@ static void gpi_process_events(struct gpii *gpii)
 	u32 chid, type;
 
 	cntxt_rp = gpi_read_reg(gpii, gpii->ev_ring_rp_lsb_reg);
+	/* read the events GSI wrote only after its RP update is seen */
+	dma_rmb();
 	rp = to_virtual(ev_ring, cntxt_rp);
 
 	do {
@@ -1125,6 +1127,7 @@ static void gpi_process_events(struct gpii *gpii)
 		gpi_write_reg(gpii, gpii->ieob_clr_reg, BIT(0));
 
 		cntxt_rp = gpi_read_reg(gpii, gpii->ev_ring_rp_lsb_reg);
+		dma_rmb();
 		rp = to_virtual(ev_ring, cntxt_rp);
 
 	} while (rp != ev_ring->rp);
@@ -1668,9 +1671,11 @@ static int gpi_create_i2c_tre(struct gchan *chan, struct gpi_desc *desc,
 
 		tre->dword[3] = u32_encode_bits(TRE_TYPE_GO, TRE_FLAGS_TYPE);
 
-		if (i2c->multi_msg)
+		/* Link the read, the write part gets its own event */
+		if (i2c->multi_msg) {
 			tre->dword[3] |= u32_encode_bits(1, TRE_FLAGS_LINK);
-		else
+			tre->dword[3] |= u32_encode_bits(1, TRE_FLAGS_IEOB);
+		} else
 			tre->dword[3] |= u32_encode_bits(1, TRE_FLAGS_CHAIN);
 	}
 
