@@ -154,6 +154,8 @@ struct qcom_geni_serial_port {
 	bool manual_flow;
 	bool tx_kick_enabled;
 	struct irq_work tx_kick;
+	unsigned int vendor_pm_votes;
+
 	struct qcom_geni_private_data private_data;
 	const struct qcom_geni_device_data *dev_data;
 	struct notifier_block panic_nb;
@@ -1311,6 +1313,10 @@ static void qcom_geni_serial_shutdown(struct uart_port *uport)
 	/* Atomic console output queues tx_kick without taking the port lock. */
 	WRITE_ONCE(port->tx_kick_enabled, false);
 	irq_work_sync(&port->tx_kick);
+	if (port->vendor_pm_votes) {
+		port->vendor_pm_votes = 0;
+		pm_relax(uport->dev);
+	}
 	disable_irq(uport->irq);
 
 	uart_port_lock_irq(uport);
@@ -1829,7 +1835,41 @@ static const struct uart_ops qcom_geni_console_pops = {
 #endif
 };
 
+/* The Android Qualcomm HAL uses clock-vote ioctls */
+static int qcom_geni_vendor_ioctl(struct uart_port *uport, unsigned int cmd,
+				 unsigned long arg)
+{
+	struct qcom_geni_serial_port *port = to_dev_port(uport);
+
+	if (!IS_ENABLED(CONFIG_MSM_BT_POWER) ||
+	    !of_machine_is_compatible("xiaomi,moonstone"))
+		return -ENOIOCTLCMD;
+
+	switch (cmd) {
+	case 0x544d:
+	case 0x54ed:
+		if (port->vendor_pm_votes == UINT_MAX)
+			return -EOVERFLOW;
+		if (!port->vendor_pm_votes++)
+			pm_stay_awake(uport->dev);
+		return 0;
+	case 0x544e:
+	case 0x54ee:
+		if (!port->vendor_pm_votes)
+			return -EINVAL;
+		if (!--port->vendor_pm_votes)
+			pm_relax(uport->dev);
+		return 0;
+	case 0x544f:
+	case 0x54ef:
+		return uport->state->pm_state == UART_PM_STATE_ON;
+	default:
+		return -ENOIOCTLCMD;
+	}
+}
+
 static const struct uart_ops qcom_geni_uart_pops = {
+	.ioctl = qcom_geni_vendor_ioctl,
 	.tx_empty = qcom_geni_serial_tx_empty,
 	.stop_tx = qcom_geni_serial_stop_tx_dma,
 	.start_tx = qcom_geni_serial_start_tx_dma,
