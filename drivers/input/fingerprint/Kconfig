@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Fingerprint sensor drivers (ported from the 5.4/6.1 moonstone tree)
+#
+
+menuconfig INPUT_FINGERPRINT
+	bool "Fingerprint sensors"
+	help
+	  Say Y here to enable support for fingerprint sensors.
+
+	  This option doesn't affect the kernel; it only enables the
+	  sub-options below.
+
+	  If unsure, say N.
+
+if INPUT_FINGERPRINT
+
+config FINGERPRINT_FPC1020
+	tristate "FingerPrint Cards FPC1020 fingerprint driver"
+	help
+	  Say Y here to enable the FPC1020 fingerprint platform driver.  It
+	  exposes the /sys/.../fpc1020/{compatible_all,irq,hw_reset,...} sysfs
+	  interface used by the FPC TEE HAL.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called fpc1020_platform_tee.
+
+config FINGERPRINT_GOODIX
+	tristate "Goodix fingerprint driver"
+	help
+	  Say Y here to enable the Goodix fingerprint driver.  It registers
+	  /dev/goodix_fp and the uinput-goodix input device used by the
+	  Goodix HAL.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called gf_spi.
+
+endif # INPUT_FINGERPRINT
