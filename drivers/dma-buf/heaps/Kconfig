@@ -20,3 +20,42 @@ config DMABUF_HEAPS_CMA
 	  Choose this option to enable dma-buf CMA heap. This heap is backed
 	  by the Contiguous Memory Allocator (CMA). If your system has these
 	  regions, you should say Y here.
+
+config DMABUF_HEAPS_DEFERRED_FREE
+	bool
+
+config DMABUF_HEAPS_PAGE_POOL
+	bool
+
+config QCOM_DMABUF_HEAPS
+	bool "QCOM DMA-BUF Heaps"
+	depends on DMABUF_HEAPS
+
+config QCOM_DMABUF_HEAPS_SYSTEM_UNCACHED
+	bool "QCOM DMA-BUF Uncached System Heap"
+	depends on QCOM_DMABUF_HEAPS && QCOM_DMABUF_HEAPS_SYSTEM
+	help
+	  Creates qcom,system-uncached (alias system-uncached), which the
+	  QTI gralloc uses for display/GPU buffers.
+
+config QCOM_DMABUF_HEAPS_SYSTEM
+	bool "QCOM system heap (qcom,system)"
+	depends on QCOM_DMABUF_HEAPS
+	select DMABUF_HEAPS_DEFERRED_FREE
+	select DMABUF_HEAPS_PAGE_POOL
+
+config QCOM_DMABUF_HEAPS_SYSTEM_SECURE
+	bool "QCOM secure system heaps (qcom,secure-pixel / qcom,secure-non-pixel)"
+	depends on QCOM_DMABUF_HEAPS && QCOM_SECURE_BUFFER
+	depends on QCOM_DMABUF_HEAPS_SYSTEM
+	help
+	  System memory hyp-assigned to the content-protection VMs, used for
+	  secure (Widevine L1) video buffers.
+
+config QCOM_DMABUF_HEAPS_CARVEOUT
+	bool "QCOM carveout heaps incl. secure carveouts (qcom,secure-cdsp)"
+	depends on QCOM_DMABUF_HEAPS && QCOM_SECURE_BUFFER
+
+config QCOM_DMABUF_HEAPS_CMA
+	bool "QCOM CMA / carveout heaps from qcom,dma-heaps"
+	depends on QCOM_DMABUF_HEAPS && DMA_CMA
