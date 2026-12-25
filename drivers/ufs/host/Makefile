@@ -16,3 +16,7 @@ obj-$(CONFIG_SCSI_UFS_ROCKCHIP) += ufs-rockchip.o
 obj-$(CONFIG_SCSI_UFS_SPRD) += ufs-sprd.o
 obj-$(CONFIG_SCSI_UFS_TI_J721E) += ti-j721e-ufs.o
 obj-$(CONFIG_SCSI_UFS_AMD_VERSAL2) += ufs-amd-versal2.o ufshcd-dwc.o
+# Vendor ICE/HWKM v1 path
+obj-$(CONFIG_SCSI_UFS_CRYPTO_QTI) += ufshcd-crypto-qti.o ufs-qcom-ice-qti.o
+CFLAGS_ufshcd-crypto-qti.o += -Wno-error -I$(srctree)/drivers/ufs/core
+CFLAGS_ufs-qcom-ice-qti.o += -I$(srctree)/drivers/ufs/core

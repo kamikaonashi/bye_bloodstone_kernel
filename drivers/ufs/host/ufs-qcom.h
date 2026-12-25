@@ -341,6 +341,10 @@ struct ufs_qcom_host {
 
 #ifdef CONFIG_SCSI_UFS_CRYPTO
 	struct qcom_ice *ice;
+	/* Vendor (QTI) ICE + HWKM v1 path, see ufs-qcom-ice-qti.c */
+	void __iomem *ice_mmio;
+	void __iomem *ice_hwkm_mmio;
+	bool reset_in_progress;	/* QTI crypto: refuse key ops during device reset */
 #endif
 	u32 caps;
 	void __iomem *dev_ref_clk_ctrl_mmio;
@@ -388,5 +392,12 @@ ufs_qcom_get_debug_reg_offset(struct ufs_qcom_host *host, u32 reg)
 #define ceil(freq, div) ((freq) % (div) == 0 ? ((freq)/(div)) : ((freq)/(div) + 1))
 
 int ufs_qcom_testbus_config(struct ufs_qcom_host *host);
+
+#if IS_ENABLED(CONFIG_SCSI_UFS_CRYPTO_QTI)
+int ufs_qcom_qti_ice_init(struct ufs_qcom_host *host);
+int ufs_qcom_qti_ice_enable(struct ufs_qcom_host *host);
+int ufs_qcom_qti_ice_resume(struct ufs_qcom_host *host);
+void ufs_qcom_qti_ice_disable(struct ufs_qcom_host *host);
+#endif
 
 #endif /* UFS_QCOM_H_ */

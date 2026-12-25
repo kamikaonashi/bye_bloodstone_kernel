@@ -1,4 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0-only
+config PHY_QCOM_UFS_BLAIR
+	bool "Qualcomm Blair vendor QMP v4 UFS PHY"
+	depends on OF && ARCH_QCOM
+	select GENERIC_PHY
+
 #
 # Phy drivers for Qualcomm and Atheros platforms
 #

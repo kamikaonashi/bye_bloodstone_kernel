@@ -168,3 +168,10 @@ config SCSI_UFS_AMD_VERSAL2
 
 	  Select this if you have UFS controller on AMD Versal Gen 2 SoC.
 	  If unsure, say N.
+
+config SCSI_UFS_CRYPTO_QTI
+	bool "Vendor (QTI) ICE / HWKM v1 crypto for ufs-qcom (moonstone)"
+	depends on SCSI_UFS_QCOM && SCSI_UFS_CRYPTO && QTI_CRYPTO_COMMON
+	help
+	  Hardware-wrapped keys on HWKM v1 SoCs (blair) through the vendor
+	  crypto-qti stack.

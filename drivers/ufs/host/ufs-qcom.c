@@ -159,6 +159,10 @@ static void ufs_qcom_config_ice_allocator(struct ufs_qcom_host *host)
 
 static inline void ufs_qcom_ice_enable(struct ufs_qcom_host *host)
 {
+#if IS_ENABLED(CONFIG_SCSI_UFS_CRYPTO_QTI)
+	ufs_qcom_qti_ice_enable(host);
+	return;
+#endif
 	if (host->hba->caps & UFSHCD_CAP_CRYPTO)
 		qcom_ice_enable(host->ice);
 }
@@ -176,6 +180,10 @@ static int ufs_qcom_ice_init(struct ufs_qcom_host *host)
 	int err;
 	int i;
 
+#if IS_ENABLED(CONFIG_SCSI_UFS_CRYPTO_QTI)
+	/* Wrapped keys need the vendor HWKM v1 path (blair) */
+	return ufs_qcom_qti_ice_init(host);
+#endif
 	ice = devm_of_qcom_ice_get(dev);
 	if (IS_ERR(ice)) {
 		if (ice != ERR_PTR(-EOPNOTSUPP))
@@ -224,6 +232,9 @@ static int ufs_qcom_ice_init(struct ufs_qcom_host *host)
 
 static inline int ufs_qcom_ice_resume(struct ufs_qcom_host *host)
 {
+#if IS_ENABLED(CONFIG_SCSI_UFS_CRYPTO_QTI)
+	return ufs_qcom_qti_ice_resume(host);
+#endif
 	if (host->hba->caps & UFSHCD_CAP_CRYPTO)
 		return qcom_ice_resume(host->ice);
 
@@ -232,6 +243,9 @@ static inline int ufs_qcom_ice_resume(struct ufs_qcom_host *host)
 
 static inline int ufs_qcom_ice_suspend(struct ufs_qcom_host *host)
 {
+#if IS_ENABLED(CONFIG_SCSI_UFS_CRYPTO_QTI)
+	return 0;	/* vendor path: keys stay in HWKM, nothing to save */
+#endif
 	if (host->hba->caps & UFSHCD_CAP_CRYPTO)
 		return qcom_ice_suspend(host->ice);
 
@@ -1568,9 +1582,17 @@ static int ufs_qcom_icc_init(struct ufs_qcom_host *host)
 	int ret;
 
 	host->icc_ddr = devm_of_icc_get(dev, "ufs-ddr");
-	if (IS_ERR(host->icc_ddr))
+	if (IS_ERR(host->icc_ddr)) {
+		/* Bus scaling is optional */
+		if (PTR_ERR(host->icc_ddr) == -ENODEV) {
+			dev_info(dev, "no interconnect path, bus scaling disabled\n");
+			host->icc_ddr = NULL;
+			host->icc_cpu = NULL;
+			return 0;
+		}
 		return dev_err_probe(dev, PTR_ERR(host->icc_ddr),
 				    "failed to acquire interconnect path\n");
+	}
 
 	host->icc_cpu = devm_of_icc_get(dev, "cpu-ufs");
 	if (IS_ERR(host->icc_cpu))
@@ -2275,11 +2297,13 @@ static int ufs_qcom_device_reset(struct ufs_hba *hba)
 	 * The UFS device shall detect reset pulses of 1us, sleep for 10us to
 	 * be on the safe side.
 	 */
+	host->reset_in_progress = true;
 	ufs_qcom_device_reset_ctrl(hba, true);
 	usleep_range(10, 15);
 
 	ufs_qcom_device_reset_ctrl(hba, false);
 	usleep_range(10, 15);
+	host->reset_in_progress = false;
 
 	return 0;
 }
