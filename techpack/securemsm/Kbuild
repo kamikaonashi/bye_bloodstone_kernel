@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# The 6.1 securemsm-kernel module set (Kbuild.vendor-6.1 is
+# the original).  qseecom is the built-in drivers/misc/qseecom.
+# smcinvoke: MinkIPC to TrustZone (ssgtzd, keymint, DRM); qrng: HW RNG.
+SSG_MODULE_ROOT := $(srctree)/techpack/securemsm
+ccflags-y += -I$(SSG_MODULE_ROOT)/ -I$(SSG_MODULE_ROOT)/linux/ \
+	-I$(SSG_MODULE_ROOT)/include/linux/ -I$(SSG_MODULE_ROOT)/include/uapi/ \
+	-I$(SSG_MODULE_ROOT)/include/uapi/linux/ \
+	-include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig.h \
+	-include $(SSG_MODULE_ROOT)/config/sec-kernel_defconfig_smcinvoke.h
+ccflags-y += -Wno-missing-prototypes
+ccflags-y += -DSMCINVOKE_TRACE_INCLUDE_PATH=$(SSG_MODULE_ROOT)/smcinvoke/compat
+UBSAN_SANITIZE := n
+
+obj-$(CONFIG_QTI_SECUREMSM) += smcinvoke_dlkm.o
+smcinvoke_dlkm-objs := smcinvoke/compat/smcinvoke_kernel.o smcinvoke/compat/smcinvoke.o
+
+# Not built here: tz_log, qcrypto and external-display HDCP.
+
+obj-$(CONFIG_CRYPTO_DEV_QCEDEV) += qce50_dlkm.o qcedev-mod_dlkm.o
+qce50_dlkm-objs := crypto-qti/qce50.o
+qcedev-mod_dlkm-objs := crypto-qti/qcedev.o crypto-qti/qcedev_smmu.o
+qcedev-mod_dlkm-$(CONFIG_COMPAT) += crypto-qti/compat_qcedev.o
+
+obj-$(CONFIG_QTI_SECUREMSM) += qrng_dlkm.o
+qrng_dlkm-objs := qrng/msm_rng.o

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config QTI_SECUREMSM
+	tristate "Qualcomm securemsm modules (smcinvoke, qrng)"
+	depends on QCOM_SCM && QSEECOM
+	help
+	  The 6.1 securemsm-kernel drivers as vendor modules: smcinvoke
+	  (MinkIPC to TrustZone, used by ssgtzd/keymint/DRM) and the PRNG.
+	  qseecom itself stays the built-in driver.
+
+config CRYPTO_DEV_QCEDEV
+	tristate "Qualcomm QCE userspace crypto device"
+	depends on QTI_SECUREMSM
+	depends on SPS && QCOM_SCM && QCOM_MEM_BUF_DEV
+	depends on INTERCONNECT && CRYPTO
+	help
+	  The vendor /dev/qce ioctl interface, including secure DMA-BUF mappings.
+	  Builds qce50_dlkm.ko and qcedev-mod_dlkm.ko; load sps_drv first.
