@@ -10,7 +10,7 @@
 #include <linux/completion.h>
 #include <linux/device-id/slim.h>
 
-extern const struct bus_type slimbus_bus;
+extern struct bus_type slimbus_bus;
 
 /**
  * struct slim_eaddr - Enumeration address for a SLIMbus device
@@ -91,7 +91,7 @@ struct slim_driver {
 	struct device_driver		driver;
 	const struct slim_device_id	*id_table;
 };
-#define to_slim_driver(d) container_of_const(d, struct slim_driver, driver)
+#define to_slim_driver(d) container_of(d, struct slim_driver, driver)
 
 /**
  * struct slim_val_inf - Slimbus value or information element
@@ -178,6 +178,9 @@ struct slim_device *slim_get_device(struct slim_controller *ctrl,
 				    struct slim_eaddr *e_addr);
 int slim_get_logical_addr(struct slim_device *sbdev);
 
+/* slim_vote_for_suspend : initiate immediate suspend */
+extern int slim_vote_for_suspend(struct slim_device *sb);
+
 /* Information Element management messages */
 #define SLIM_MSG_MC_REQUEST_INFORMATION          0x20
 #define SLIM_MSG_MC_REQUEST_CLEAR_INFORMATION    0x21
@@ -207,6 +210,8 @@ int slim_stream_prepare(struct slim_stream_runtime *stream,
 int slim_stream_enable(struct slim_stream_runtime *stream);
 int slim_stream_disable(struct slim_stream_runtime *stream);
 int slim_stream_unprepare(struct slim_stream_runtime *stream);
+int slim_stream_unprepare_disconnect_port(struct slim_stream_runtime *stream,
+		bool disconnect_ports, bool is_session_completed);
 int slim_stream_free(struct slim_stream_runtime *stream);
 
 #endif /* _LINUX_SLIMBUS_H */
