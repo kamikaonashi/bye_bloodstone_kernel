@@ -41,4 +41,5 @@ source "drivers/net/wireless/quantenna/Kconfig"
 
 source "drivers/net/wireless/virtual/Kconfig"
 
+source "techpack/wlan/Kconfig"
 endif # WLAN

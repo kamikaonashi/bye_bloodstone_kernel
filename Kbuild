@@ -115,3 +115,13 @@ obj-$(CONFIG_NET)	+= net/
 obj-y			+= virt/
 obj-y			+= $(ARCH_DRIVERS)
 obj-$(CONFIG_DRM_HEADER_TEST)	+= include/
+
+# Qualcomm display techpack built in (see techpack/display/Kconfig)
+obj-$(CONFIG_QTI_DISPLAY_BLAIR) += techpack/display/
+obj-$(CONFIG_QTI_AUDIO_HOLI) += techpack/audio/
+obj-$(CONFIG_QTI_CAMERA_BLAIR) += techpack/camera/
+obj-$(CONFIG_QTI_SECUREMSM) += techpack/securemsm/
+obj-$(CONFIG_QTI_DATAIPA_BLAIR) += techpack/dataipa/
+obj-$(CONFIG_QTI_DATARMNET_BLAIR) += techpack/datarmnet/
+obj-$(CONFIG_QTI_DATARMNET_EXT_BLAIR) += techpack/datarmnet-ext/
+obj-$(CONFIG_RMNET_MEM) += techpack/datarmnet-ext/mem/

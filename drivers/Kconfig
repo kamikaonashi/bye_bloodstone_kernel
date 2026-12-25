@@ -252,5 +252,11 @@ source "drivers/hte/Kconfig"
 source "drivers/cdx/Kconfig"
 
 source "drivers/resctrl/Kconfig"
+source "techpack/camera/Kconfig"
 
 endmenu
+source "techpack/audio/Kconfig"
+source "techpack/securemsm/Kconfig"
+source "techpack/dataipa/Kconfig"
+source "techpack/datarmnet/Kconfig"
+source "techpack/datarmnet-ext/Kconfig"
