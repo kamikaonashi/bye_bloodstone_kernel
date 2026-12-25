@@ -81,4 +81,11 @@ config RPMSG_VIRTIO
 	select RPMSG_NS
 	select VIRTIO
 
+config MSM_RPM_SMD
+	bool "Qualcomm vendor RPM-SMD transport (moonstone)"
+	depends on RPMSG_QCOM_GLINK_RPM && !QCOM_SMD_RPM
+	help
+	  Retained 6.1 RPM API and voltage-level regulator protocol. Also supplies
+	  the upstream RPM write API for rpmcc and rpmpd. Do not enable both transports.
+
 endmenu
