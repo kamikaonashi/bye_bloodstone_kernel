@@ -629,6 +629,18 @@ static void i2c_gpi_cb_result(void *cb, const struct dmaengine_result *result)
 	complete(&gi2c->done);
 }
 
+/* TX GO of a read: only an error may end the wait, the data comes on RX. */
+static void i2c_gpi_cb_go_result(void *cb, const struct dmaengine_result *result)
+{
+	struct geni_i2c_dev *gi2c = cb;
+
+	if (result->result != DMA_TRANS_NOERROR) {
+		dev_err(gi2c->se.dev, "GO txn failed:%d\n", result->result);
+		gi2c->err = -EIO;
+		complete(&gi2c->done);
+	}
+}
+
 static void geni_i2c_gpi_unmap(struct geni_i2c_dev *gi2c, struct i2c_msg *msg,
 			       void *tx_buf, dma_addr_t tx_addr,
 			       void *rx_buf, dma_addr_t rx_addr)
@@ -711,7 +723,8 @@ static int geni_i2c_gpi_multi_xfer_timeout_handler(struct device *dev,
 
 static int geni_i2c_gpi(struct geni_i2c_dev *gi2c, struct i2c_msg msgs[],
 			struct dma_slave_config *config, dma_addr_t *dma_addr_p,
-			void **buf, unsigned int op, struct dma_chan *dma_chan)
+			void **buf, unsigned int op, struct dma_chan *dma_chan,
+			dma_cookie_t *cookie_p)
 {
 	struct gpi_i2c_config *peripheral;
 	unsigned int flags;
@@ -772,6 +785,8 @@ skip_tx_dma_map:
 	/* set the length as message for rx txn */
 	peripheral->rx_len = msgs[msg_idx].len;
 	peripheral->op = op;
+	/* Only a write followed by a read is a multi message */
+	peripheral->multi_msg = op == I2C_WRITE && (msgs[msg_idx].flags & I2C_M_RD);
 
 	ret = dmaengine_slave_config(dma_chan, config);
 	if (ret) {
@@ -780,7 +795,6 @@ skip_tx_dma_map:
 	}
 
 	peripheral->set_config = 0;
-	peripheral->multi_msg = true;
 
 	if (op == I2C_WRITE)
 		dma_dirn = DMA_MEM_TO_DEV;
@@ -802,7 +816,10 @@ skip_tx_dma_map:
 		goto err_config;
 	}
 
-	desc->callback_result = i2c_gpi_cb_result;
+	if (op == I2C_WRITE && (msgs[msg_idx].flags & I2C_M_RD))
+		desc->callback_result = i2c_gpi_cb_go_result;
+	else
+		desc->callback_result = i2c_gpi_cb_result;
 	desc->callback_param = gi2c;
 
 	if (!((msgs[msg_idx].flags & I2C_M_RD) && op == I2C_WRITE))
@@ -815,6 +832,7 @@ skip_tx_dma_map:
 		ret = -EINVAL;
 		goto err_config;
 	}
+	*cookie_p = cookie;
 
 	if (gi2c->is_tx_multi_desc_xfer) {
 		gi2c_gpi_xfer->dma_buf[msg_idx] = dma_buf;
@@ -878,6 +896,10 @@ static int geni_i2c_gpi_xfer(struct geni_i2c_dev *gi2c, struct i2c_msg msgs[], i
 	dma_addr_t tx_addr, rx_addr;
 	void *tx_buf = NULL, *rx_buf = NULL;
 	struct geni_i2c_gpi_multi_desc_xfer *tx_multi_xfer;
+	dma_cookie_t tx_cookie, rx_cookie;
+	struct dma_chan *last_c;
+	dma_cookie_t last_cookie;
+	unsigned long deadline;
 	const struct geni_i2c_clk_fld *itr = gi2c->clk_fld;
 
 	config.peripheral_config = &peripheral;
@@ -933,6 +955,8 @@ static int geni_i2c_gpi_xfer(struct geni_i2c_dev *gi2c, struct i2c_msg msgs[], i
 	for (i = 0; i < num; i++) {
 		gi2c->cur = &msgs[i];
 		gi2c->err = 0;
+		tx_buf = NULL;
+		rx_buf = NULL;
 		reinit_completion(&gi2c->done);
 		dev_dbg(gi2c->se.dev, "msg[%d].len:%d\n", i, gi2c->cur->len);
 
@@ -941,19 +965,21 @@ static int geni_i2c_gpi_xfer(struct geni_i2c_dev *gi2c, struct i2c_msg msgs[], i
 			peripheral.stretch = 1;
 
 		peripheral.addr = msgs[i].addr;
-		if (i > 0 && (!(msgs[i].flags & I2C_M_RD)))
-			peripheral.multi_msg = false;
 
-		ret =  geni_i2c_gpi(gi2c, msgs, &config,
-				    &tx_addr, &tx_buf, I2C_WRITE, gi2c->tx_c);
+		ret =  geni_i2c_gpi(gi2c, msgs, &config, &tx_addr, &tx_buf,
+				    I2C_WRITE, gi2c->tx_c, &tx_cookie);
 		if (ret)
 			goto err;
+		last_c = gi2c->tx_c;
+		last_cookie = tx_cookie;
 
 		if (msgs[i].flags & I2C_M_RD) {
-			ret =  geni_i2c_gpi(gi2c, msgs, &config,
-					    &rx_addr, &rx_buf, I2C_READ, gi2c->rx_c);
+			ret =  geni_i2c_gpi(gi2c, msgs, &config, &rx_addr, &rx_buf,
+					    I2C_READ, gi2c->rx_c, &rx_cookie);
 			if (ret)
 				goto err;
+			last_c = gi2c->rx_c;
+			last_cookie = rx_cookie;
 
 			dma_async_issue_pending(gi2c->rx_c);
 		}
@@ -963,10 +989,19 @@ static int geni_i2c_gpi_xfer(struct geni_i2c_dev *gi2c, struct i2c_msg msgs[], i
 			i2c_update_timeout(&gi2c->adap, gi2c->clk_freq_out, msgs[i].len,
 					   I2C_TIMEOUT_SAFETY_COEFFICIENT,
 					   I2C_TIMEOUT_MIN_USEC);
-			time_left = wait_for_completion_timeout(&gi2c->done, gi2c->adap.timeout);
-			if (!time_left) {
-				dev_err(gi2c->se.dev, "%s:I2C timeout\n", __func__);
-				gi2c->err = -ETIMEDOUT;
+
+			deadline = jiffies + gi2c->adap.timeout;
+			for (;;) {
+				time_left = wait_for_completion_timeout(&gi2c->done,
+						max_t(long, deadline - jiffies, 1));
+				if (!time_left) {
+					dev_err(gi2c->se.dev, "%s:I2C timeout\n", __func__);
+					gi2c->err = -ETIMEDOUT;
+					break;
+				}
+				if (gi2c->err ||
+				    dmaengine_tx_status(last_c, last_cookie, NULL) == DMA_COMPLETE)
+					break;
 			}
 		}
 
