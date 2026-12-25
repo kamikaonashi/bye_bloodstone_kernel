@@ -2456,7 +2456,7 @@ struct ipa_ioc_tx_intf_prop {
 struct ipa_ioc_query_intf_tx_props {
 	char name[IPA_RESOURCE_NAME_MAX];
 	uint32_t num_tx_props;
-	struct ipa_ioc_tx_intf_prop tx[0];
+	struct ipa_ioc_tx_intf_prop tx[];
 };
 
 /**
@@ -2492,7 +2492,7 @@ struct ipa_ioc_ext_intf_prop {
 struct ipa_ioc_query_intf_ext_props {
 	char name[IPA_RESOURCE_NAME_MAX];
 	uint32_t num_ext_props;
-	struct ipa_ioc_ext_intf_prop ext[0];
+	struct ipa_ioc_ext_intf_prop ext[];
 };
 
 /**
@@ -2518,7 +2518,7 @@ struct ipa_ioc_rx_intf_prop {
 struct ipa_ioc_query_intf_rx_props {
 	char name[IPA_RESOURCE_NAME_MAX];
 	uint32_t num_rx_props;
-	struct ipa_ioc_rx_intf_prop rx[0];
+	struct ipa_ioc_rx_intf_prop rx[];
 };
 
 /**
