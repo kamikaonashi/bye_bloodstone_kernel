@@ -597,6 +597,8 @@ enum snd_soc_trigger_order {
 /* SoC PCM stream information */
 struct snd_soc_pcm_stream {
 	const char *stream_name;
+	/* Retained APR drivers create explicit AIF-to-stream DAPM routes. */
+	const char *aif_name;
 	u64 formats;			/* SNDRV_PCM_FMTBIT_* */
 	u32 subformats;			/* for S32_LE format, SNDRV_PCM_SUBFMTBIT_* */
 	unsigned int rates;		/* SNDRV_PCM_RATE_* */
@@ -782,6 +784,10 @@ struct snd_soc_dai_link {
 
 	/* This DAI link can route to other DAI links at runtime (Frontend)*/
 	unsigned int dynamic:1;
+	/* Retained 6.1 machine link declarations. */
+	unsigned int no_host_mode:2;
+	unsigned int dpcm_capture:1;
+	unsigned int dpcm_playback:1;
 
 	/* DPCM used FE & BE merged format */
 	unsigned int dpcm_merged_format:1;

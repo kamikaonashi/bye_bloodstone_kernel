@@ -339,6 +339,24 @@ static void dpcm_set_fe_update_state(struct snd_soc_pcm_runtime *fe,
 	snd_pcm_stream_unlock_irq(substream);
 }
 
+/* QTI "no host" DAI links */
+#define SOC_PCM_NO_HOST(rtd)	((rtd)->dai_link->no_host_mode == 1)
+
+static const struct snd_pcm_hardware no_host_hardware = {
+	.info			= SNDRV_PCM_INFO_MMAP |
+				  SNDRV_PCM_INFO_MMAP_VALID |
+				  SNDRV_PCM_INFO_INTERLEAVED |
+				  SNDRV_PCM_INFO_PAUSE |
+				  SNDRV_PCM_INFO_RESUME,
+	.formats		= SNDRV_PCM_FMTBIT_S16_LE |
+				  SNDRV_PCM_FMTBIT_S32_LE,
+	.period_bytes_min	= PAGE_SIZE >> 2,
+	.period_bytes_max	= PAGE_SIZE >> 1,
+	.periods_min		= 2,
+	.periods_max		= 4,
+	.buffer_bytes_max	= PAGE_SIZE * 4,
+};
+
 static void dpcm_set_be_update_state(struct snd_soc_pcm_runtime *be,
 				     int stream, enum snd_soc_dpcm_update state)
 {
@@ -891,6 +909,11 @@ static int __soc_pcm_open(struct snd_soc_pcm_runtime *rtd,
 	if (ret < 0)
 		goto err;
 
+	if (SOC_PCM_NO_HOST(rtd)) {
+		substream->hw_no_buffer = 1;
+		snd_soc_set_runtime_hwparams(substream, &no_host_hardware);
+	}
+
 	ret = snd_soc_link_startup(substream);
 	if (ret < 0)
 		goto err;
@@ -1065,6 +1088,10 @@ static int soc_pcm_hw_clean(struct snd_soc_pcm_runtime *rtd,
 		if (snd_soc_dai_stream_valid(dai, substream->stream))
 			snd_soc_dai_hw_free(dai, substream, rollback);
 
+	if (SOC_PCM_NO_HOST(rtd) && substream->runtime &&
+	    substream->runtime->dma_area)
+		snd_pcm_lib_free_pages(substream);
+
 	return 0;
 }
 
@@ -1196,6 +1223,15 @@ static int __soc_pcm_hw_params(struct snd_pcm_substream *substream,
 	}
 
 	ret = snd_soc_pcm_component_hw_params(substream, params);
+	if (ret >= 0 && SOC_PCM_NO_HOST(rtd) && !substream->runtime->dma_area) {
+		/* hostless: an ALSA placeholder, not a DMA buffer */
+		substream->dma_buffer.dev.type = SNDRV_DMA_TYPE_CONTINUOUS;
+		substream->dma_buffer.dev.dev = NULL;
+		substream->dma_buffer.private_data = NULL;
+		ret = snd_pcm_lib_malloc_pages(substream, PAGE_SIZE);
+		if (ret > 0)
+			ret = 0;
+	}
 out:
 	if (ret < 0)
 		soc_pcm_hw_clean(rtd, substream, 1);
