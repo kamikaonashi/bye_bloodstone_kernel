@@ -3569,16 +3569,18 @@ static struct gdsc vcodec0_gdsc = {
 		.name = "vcodec0_gdsc",
 	},
 	.pwrsts = PWRSTS_OFF_ON,
-	.flags = HW_CTRL,
+	/* Software control until vidc hands the core to the Venus firmware */
+	.flags = HW_CTRL_TRIGGER,
 };
 
+/* Nothing else votes for the HLOS TBU domains */
 static struct gdsc hlos1_vote_mm_snoc_mmu_tbu_rt_gdsc = {
 	.gdscr = 0x7d074,
 	.pd = {
 		.name = "hlos1_vote_mm_snoc_mmu_tbu_rt_gdsc",
 	},
 	.pwrsts = PWRSTS_OFF_ON,
-	.flags = VOTABLE,
+	.flags = VOTABLE | ALWAYS_ON,
 };
 
 static struct gdsc hlos1_vote_mm_snoc_mmu_tbu_nrt_gdsc = {
@@ -3587,7 +3589,7 @@ static struct gdsc hlos1_vote_mm_snoc_mmu_tbu_nrt_gdsc = {
 		.name = "hlos1_vote_mm_snoc_mmu_tbu_nrt_gdsc",
 	},
 	.pwrsts = PWRSTS_OFF_ON,
-	.flags = VOTABLE,
+	.flags = VOTABLE | ALWAYS_ON,
 };
 
 static struct gdsc hlos1_vote_turing_mmu_tbu1_gdsc = {
@@ -3596,7 +3598,7 @@ static struct gdsc hlos1_vote_turing_mmu_tbu1_gdsc = {
 		.name = "hlos1_vote_turing_mmu_tbu1_gdsc",
 	},
 	.pwrsts = PWRSTS_OFF_ON,
-	.flags = VOTABLE,
+	.flags = VOTABLE | ALWAYS_ON,
 };
 
 static struct gdsc hlos1_vote_turing_mmu_tbu0_gdsc = {
@@ -3605,7 +3607,7 @@ static struct gdsc hlos1_vote_turing_mmu_tbu0_gdsc = {
 		.name = "hlos1_vote_turing_mmu_tbu0_gdsc",
 	},
 	.pwrsts = PWRSTS_OFF_ON,
-	.flags = VOTABLE,
+	.flags = VOTABLE | ALWAYS_ON,
 };
 
 static struct clk_regmap *gcc_sm6375_clocks[] = {

@@ -374,6 +374,7 @@ static struct gdsc gpu_gx_gdsc = {
 	.reset_count = 3,
 	.pd = {
 		.name = "gpu_gx_gdsc",
+		.flags = GENPD_FLAG_ACTIVE_WAKEUP,
 	},
 	.pwrsts = PWRSTS_OFF_ON,
 	.flags = CLAMP_IO | SW_RESET | AON_RESET,

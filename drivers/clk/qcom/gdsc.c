@@ -303,8 +303,12 @@ static int gdsc_enable(struct generic_pm_domain *domain)
 	}
 
 	ret = gdsc_toggle_logic(sc, GDSC_ON, false);
-	if (ret)
+	if (ret) {
+		/* Don't leave an unpowered domain with its IO unclamped */
+		if (sc->flags & CLAMP_IO)
+			gdsc_assert_clamp_io(sc);
 		return ret;
+	}
 
 	if (sc->pwrsts & PWRSTS_OFF)
 		gdsc_force_mem_on(sc);

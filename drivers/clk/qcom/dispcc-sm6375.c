@@ -5,11 +5,15 @@
  */
 
 #include <linux/clk-provider.h>
+#include <linux/debugfs.h>
+#include <linux/mod_devicetable.h>
 #include <linux/module.h>
 #include <linux/platform_device.h>
+#include <linux/pm_domain.h>
 #include <linux/regmap.h>
 
 #include <dt-bindings/clock/qcom,sm6375-dispcc.h>
+#include <dt-bindings/power/qcom-rpmpd.h>
 
 #include "clk-alpha-pll.h"
 #include "clk-branch.h"
@@ -477,7 +481,7 @@ static struct clk_branch disp_cc_mdss_vsync_clk = {
 };
 
 static struct clk_branch disp_cc_sleep_clk = {
-	.halt_check = BRANCH_HALT,
+	.halt_check = BRANCH_HALT_SKIP,
 	.clkr = {
 		.enable_reg = 0x5004,
 		.enable_mask = BIT(0),
@@ -490,7 +494,7 @@ static struct clk_branch disp_cc_sleep_clk = {
 };
 
 static struct clk_branch disp_cc_xo_clk = {
-	.halt_check = BRANCH_HALT,
+	.halt_check = BRANCH_HALT_SKIP,	/* see disp_cc_sleep_clk */
 	.clkr = {
 		.enable_reg = 0x5008,
 		.enable_mask = BIT(0),
@@ -573,13 +577,226 @@ static const struct of_device_id disp_cc_sm6375_match_table[] = {
 };
 MODULE_DEVICE_TABLE(of, disp_cc_sm6375_match_table);
 
+/* CX votes per clock rate */
+#define DISP_CC_VOTE_MAX_LEVELS	5
+
+struct disp_cc_vote {
+	struct clk_regmap *clkr;
+	unsigned long rate_max[DISP_CC_VOTE_MAX_LEVELS];
+	unsigned int level[DISP_CC_VOTE_MAX_LEVELS];
+	const struct clk_ops *orig;
+	struct clk_ops ops;
+	unsigned int cur;	/* level voted while prepared, 0 otherwise */
+};
+
+static struct disp_cc_vote disp_cc_votes[] = {
+	{ &disp_cc_pll0.clkr,
+	  { 615000000, 1066000000, 1500000000, 1750000000, 2000000000 },
+	  { RPM_SMD_LEVEL_MIN_SVS, RPM_SMD_LEVEL_SVS, RPM_SMD_LEVEL_SVS_PLUS,
+	    RPM_SMD_LEVEL_NOM, RPM_SMD_LEVEL_TURBO } },
+	{ &disp_cc_mdss_ahb_clk_src.clkr,
+	  { 19200000, 37500000, 75000000 },
+	  { RPM_SMD_LEVEL_LOW_SVS, RPM_SMD_LEVEL_SVS, RPM_SMD_LEVEL_NOM } },
+	{ &disp_cc_mdss_byte0_clk_src.clkr,
+	  { 187500000, 300000000, 358000000 },
+	  { RPM_SMD_LEVEL_LOW_SVS, RPM_SMD_LEVEL_SVS, RPM_SMD_LEVEL_SVS_PLUS } },
+	{ &disp_cc_mdss_esc0_clk_src.clkr,
+	  { 19200000 }, { RPM_SMD_LEVEL_LOW_SVS } },
+	{ &disp_cc_mdss_mdp_clk_src.clkr,
+	  { 200000000, 300000000, 373500000, 470000000, 560000000 },
+	  { RPM_SMD_LEVEL_LOW_SVS, RPM_SMD_LEVEL_SVS, RPM_SMD_LEVEL_SVS_PLUS,
+	    RPM_SMD_LEVEL_NOM, RPM_SMD_LEVEL_TURBO } },
+	{ &disp_cc_mdss_pclk0_clk_src.clkr,
+	  { 300000000, 525000000, 625000000 },
+	  { RPM_SMD_LEVEL_LOW_SVS, RPM_SMD_LEVEL_SVS, RPM_SMD_LEVEL_SVS_PLUS } },
+	{ &disp_cc_mdss_rot_clk_src.clkr,
+	  { 200000000, 300000000, 373500000, 470000000, 560000000 },
+	  { RPM_SMD_LEVEL_LOW_SVS, RPM_SMD_LEVEL_SVS, RPM_SMD_LEVEL_SVS_PLUS,
+	    RPM_SMD_LEVEL_NOM, RPM_SMD_LEVEL_TURBO } },
+	{ &disp_cc_mdss_vsync_clk_src.clkr,
+	  { 19200000 }, { RPM_SMD_LEVEL_LOW_SVS } },
+};
+
+static struct device *disp_cc_vote_dev;
+static unsigned int disp_cc_voted;
+
+static struct disp_cc_vote *disp_cc_vote_of(struct clk_hw *hw)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(disp_cc_votes); i++)
+		if (&disp_cc_votes[i].clkr->hw == hw)
+			return &disp_cc_votes[i];
+	return NULL;	/* not reached: these ops are only set on table clocks */
+}
+
+static unsigned int disp_cc_vote_level(struct disp_cc_vote *v,
+				       unsigned long rate)
+{
+	unsigned int top = 0;
+	int i;
+
+	for (i = 0; i < DISP_CC_VOTE_MAX_LEVELS && v->level[i]; i++) {
+		top = v->level[i];
+		if (rate <= v->rate_max[i])
+			return top;
+	}
+	/* above the table: the vendor refused the rate, vote the top level */
+	return top;
+}
+
+static int disp_cc_vote_update(void)
+{
+	unsigned int max = 0;
+	int i, ret;
+
+	for (i = 0; i < ARRAY_SIZE(disp_cc_votes); i++)
+		max = max(max, disp_cc_votes[i].cur);
+	if (max == disp_cc_voted)
+		return 0;
+	ret = dev_pm_genpd_set_performance_state(disp_cc_vote_dev, max);
+	if (ret) {
+		dev_err(disp_cc_vote_dev, "CX vote %u failed: %d\n", max, ret);
+		return ret;
+	}
+	disp_cc_voted = max;
+	return 0;
+}
+
+static int disp_cc_vote_prepare(struct clk_hw *hw)
+{
+	struct disp_cc_vote *v = disp_cc_vote_of(hw);
+	int ret;
+
+	v->cur = disp_cc_vote_level(v, clk_hw_get_rate(hw));
+	ret = disp_cc_vote_update();
+	if (!ret && v->orig->prepare)
+		ret = v->orig->prepare(hw);
+	if (ret) {
+		v->cur = 0;
+		disp_cc_vote_update();
+	}
+	return ret;
+}
+
+static void disp_cc_vote_unprepare(struct clk_hw *hw)
+{
+	struct disp_cc_vote *v = disp_cc_vote_of(hw);
+
+	if (v->orig->unprepare)
+		v->orig->unprepare(hw);
+	v->cur = 0;
+	disp_cc_vote_update();
+}
+
+/* raise the vote before a faster rate, drop it after a slower one */
+static int disp_cc_vote_rate(struct clk_hw *hw, unsigned long rate,
+			     unsigned long parent_rate, u8 index, bool parent)
+{
+	struct disp_cc_vote *v = disp_cc_vote_of(hw);
+	unsigned int old = v->cur, new;
+	int ret;
+
+	if (!old)	/* not prepared: voted at prepare time */
+		return parent ?
+			v->orig->set_rate_and_parent(hw, rate, parent_rate, index) :
+			v->orig->set_rate(hw, rate, parent_rate);
+
+	new = disp_cc_vote_level(v, rate);
+	if (new > old) {
+		v->cur = new;
+		ret = disp_cc_vote_update();
+		if (ret) {
+			v->cur = old;
+			return ret;
+		}
+	}
+	ret = parent ?
+		v->orig->set_rate_and_parent(hw, rate, parent_rate, index) :
+		v->orig->set_rate(hw, rate, parent_rate);
+	v->cur = ret ? old : new;
+	disp_cc_vote_update();
+	return ret;
+}
+
+static int disp_cc_vote_set_rate(struct clk_hw *hw, unsigned long rate,
+				 unsigned long parent_rate)
+{
+	return disp_cc_vote_rate(hw, rate, parent_rate, 0, false);
+}
+
+static int disp_cc_vote_set_rate_and_parent(struct clk_hw *hw,
+					    unsigned long rate,
+					    unsigned long parent_rate, u8 index)
+{
+	return disp_cc_vote_rate(hw, rate, parent_rate, index, true);
+}
+
+/* /sys/kernel/debug/disp_cc_cx_vote: per-clock CX levels (0 = unprepared) */
+static int disp_cc_vote_show(struct seq_file *m, void *unused)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(disp_cc_votes); i++)
+		seq_printf(m, "%-32s %lu Hz level %u\n",
+			   clk_hw_get_name(&disp_cc_votes[i].clkr->hw),
+			   clk_hw_get_rate(&disp_cc_votes[i].clkr->hw),
+			   disp_cc_votes[i].cur);
+	seq_printf(m, "voted %u\n", disp_cc_voted);
+	return 0;
+}
+DEFINE_SHOW_ATTRIBUTE(disp_cc_vote);
+
+static int disp_cc_vote_init(struct device *dev)
+{
+	int i;
+
+	if (!dev->pm_domain) {
+		dev_warn(dev, "no CX power domain, display clocks unvoted\n");
+		return 0;
+	}
+	disp_cc_vote_dev = dev;
+
+	for (i = 0; i < ARRAY_SIZE(disp_cc_votes); i++) {
+		struct disp_cc_vote *v = &disp_cc_votes[i];
+		struct clk_init_data *init;
+
+		/* hw.init is consumed (NULLed) by clk registration */
+		if (!v->clkr->hw.init)
+			return -EINVAL;
+		init = devm_kmemdup(dev, v->clkr->hw.init, sizeof(*init),
+				    GFP_KERNEL);
+		if (!init)
+			return -ENOMEM;
+		v->orig = init->ops;
+		v->ops = *init->ops;
+		v->ops.prepare = disp_cc_vote_prepare;
+		v->ops.unprepare = disp_cc_vote_unprepare;
+		if (v->ops.set_rate)
+			v->ops.set_rate = disp_cc_vote_set_rate;
+		if (v->ops.set_rate_and_parent)
+			v->ops.set_rate_and_parent =
+				disp_cc_vote_set_rate_and_parent;
+		init->ops = &v->ops;
+		v->clkr->hw.init = init;
+	}
+	debugfs_create_file("disp_cc_cx_vote", 0444, NULL, NULL,
+			    &disp_cc_vote_fops);
+	return 0;
+}
+
 static int disp_cc_sm6375_probe(struct platform_device *pdev)
 {
 	struct regmap *regmap;
+	int ret;
 
 	regmap = qcom_cc_map(pdev, &disp_cc_sm6375_desc);
 	if (IS_ERR(regmap))
 		return PTR_ERR(regmap);
+
+	ret = disp_cc_vote_init(&pdev->dev);
+	if (ret)
+		return ret;
 
 	clk_lucid_pll_configure(&disp_cc_pll0, regmap, &disp_cc_pll0_config);
 
