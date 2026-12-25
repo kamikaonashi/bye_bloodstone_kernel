@@ -15,6 +15,16 @@
 
 #define PON_SOFT_RB_SPARE		0x8f
 
+/* GEN2 PON: PS_HOLD reset type and the reset/power-off reason registers */
+#define PON_PS_HOLD_RST_CTL		0x5a
+#define PON_PS_HOLD_RST_CTL2		0x5b
+#define PON_RESET_EN			BIT(7)
+#define PON_POWER_OFF_MASK		GENMASK(3, 0)
+#define PON_POWER_OFF_WARM_RESET	0x01
+#define PON_POWER_OFF_SHUTDOWN		0x04
+#define PON_GEN2_REASON1		0xc0
+#define PON_GEN2_REASON_LEN		11	/* 0xc0 .. 0xca */
+
 #define GEN1_REASON_SHIFT		2
 #define GEN2_REASON_SHIFT		1
 
@@ -26,6 +36,51 @@ struct qcom_pon {
 	struct reboot_mode_driver reboot_mode;
 	long reason_shift;
 };
+
+/* PS_HOLD reset type */
+static int qcom_pon_ps_hold_cfg(struct qcom_pon *pon, u8 type)
+{
+	int ret;
+
+	ret = regmap_update_bits(pon->regmap, PON_PS_HOLD_RST_CTL2,
+				 PON_RESET_EN, 0);
+	if (ret)
+		return ret;
+
+	/* 10 sleep clock cycles + 50% margin before changing the type */
+	usleep_range(500, 1000);
+
+	ret = regmap_update_bits(pon->regmap, PON_PS_HOLD_RST_CTL,
+				 PON_POWER_OFF_MASK, type);
+	if (ret)
+		return ret;
+
+	return regmap_update_bits(pon->regmap, PON_PS_HOLD_RST_CTL2,
+				  PON_RESET_EN, PON_RESET_EN);
+}
+
+static int qcom_pon_power_off_prepare(struct sys_off_data *data)
+{
+	struct qcom_pon *pon = data->cb_data;
+
+	if (qcom_pon_ps_hold_cfg(pon, PON_POWER_OFF_SHUTDOWN))
+		dev_err(pon->dev, "failed to set PS_HOLD shutdown\n");
+
+	return NOTIFY_DONE;
+}
+
+static void qcom_pon_log_gen2_reason(struct qcom_pon *pon)
+{
+	u8 r[PON_GEN2_REASON_LEN];
+
+	if (regmap_bulk_read(pon->regmap, PON_GEN2_REASON1, r,
+			     sizeof(r)))
+		return;
+
+	dev_info(pon->dev,
+		 "pon_reason=%#04x warm_reset=%#04x/%#04x poff=%#04x/%#04x off=%#04x fault=%#04x/%#04x s3=%#04x\n",
+		 r[0], r[2], r[3], r[5], r[6], r[7], r[8], r[9], r[10]);
+}
 
 static int qcom_pon_reboot_mode_write(struct reboot_mode_driver *reboot,
 				    unsigned int magic)
@@ -92,6 +147,23 @@ static int qcom_pon_probe(struct platform_device *pdev)
 			dev_err(&pdev->dev, "can't register reboot mode\n");
 			return error;
 		}
+	}
+
+	if (reason_shift == GEN2_REASON_SHIFT)
+		qcom_pon_log_gen2_reason(pon);
+
+	if (of_property_read_bool(pdev->dev.of_node, "qcom,ps-hold-warm-reset")) {
+		error = qcom_pon_ps_hold_cfg(pon, PON_POWER_OFF_WARM_RESET);
+		if (error)
+			return dev_err_probe(&pdev->dev, error,
+					     "failed to set PS_HOLD warm reset\n");
+
+		error = devm_register_sys_off_handler(&pdev->dev,
+					SYS_OFF_MODE_POWER_OFF_PREPARE,
+					SYS_OFF_PRIO_DEFAULT,
+					qcom_pon_power_off_prepare, pon);
+		if (error)
+			return error;
 	}
 
 	platform_set_drvdata(pdev, pon);

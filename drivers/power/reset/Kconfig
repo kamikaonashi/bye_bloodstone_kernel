@@ -166,6 +166,30 @@ config POWER_RESET_QCOM_PON
 	  power-on and reboot reason, Say Y.
 	  If unsure, Say N.
 
+config POWER_RESET_QCOM_DOWNLOAD_MODE
+	bool "Qualcomm MSM download mode driver"
+	depends on ARCH_QCOM
+	help
+	  MSM boards support booting to special download modes after a restart.
+	  These modes could be a normal restart, restarting into a ramdump
+	  collection mode (CrashDump), or restarting into "emergency download
+	  mode".
+
+	  This driver exposes /sys/kernel/dload/ (emmc_dload dump destination
+	  and dload_mode dump type), which the vendor userspace uses to route
+	  crash dumps to UFS or USB.
+
+config POWER_RESET_QCOM_DOWNLOAD_MODE_DEFAULT
+	bool "Qualcomm MSM download mode enabled by default"
+	depends on POWER_RESET_QCOM_DOWNLOAD_MODE
+	help
+	  A device with "download mode" enabled will upon an unexpected
+	  warm-restart enter a special debug mode that allows the user to
+	  "download" memory content over USB for offline postmortem analysis.
+
+	  Say N here to keep download mode off by default (enabled at runtime
+	  via /sys/kernel/dload/ or the download_mode module param).
+
 config POWER_RESET_OCELOT_RESET
 	bool "Microsemi Ocelot reset driver"
 	depends on MSCC_OCELOT || ARCH_SPARX5 || COMPILE_TEST
