@@ -45,10 +45,13 @@ impl InPlaceModule for WrapFdModule {
         };
 
         try_pin_init!(Self {
-            miscdev <- kernel::miscdevice::MiscDeviceRegistration::register(
-                options,
-                Ok(WrapFdDevice),
-            ),
+            // SAFETY: `miscdev` is stored in `WrapFdModule`, which is never leaked.
+            miscdev <- unsafe {
+                kernel::miscdevice::MiscDeviceRegistration::register(
+                    options,
+                    Ok(WrapFdDevice),
+                )
+            },
         })
     }
 }

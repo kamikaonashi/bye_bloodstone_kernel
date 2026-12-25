@@ -60,6 +60,7 @@
 #include "dma.c"
 #include "dma-buf.c"
 #ifdef CONFIG_DMA_SHARED_BUFFER
+#include "dma_fence.c"
 #include "dma-resv.c"
 #endif
 #include "drm.c"

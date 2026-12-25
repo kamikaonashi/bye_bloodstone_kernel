@@ -156,7 +156,11 @@ impl kernel::InPlaceModule for RustMiscDeviceModule {
         };
 
         try_pin_init!(Self {
-            _miscdev <- MiscDeviceRegistration::register(options, try_pin_init!(RustMiscDevice {})),
+            // SAFETY: `_miscdev` is stored in `RustMiscDeviceModule` and dropped when the module
+            // is unloaded; `mem::forget()` is never called on it.
+            _miscdev <- unsafe {
+                MiscDeviceRegistration::register(options, try_pin_init!(RustMiscDevice {}))
+            },
         })
     }
 }

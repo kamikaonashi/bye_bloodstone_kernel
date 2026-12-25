@@ -47,6 +47,7 @@ of interest to most developers working on device drivers.
    vfio-mediated-device
    vfio
    vfio-pci-device-specific-driver-acceptance
+   vfio-selftests
 
 Bus-level documentation
 =======================
@@ -66,7 +67,6 @@ Bus-level documentation
    slimbus
    usb/index
    virtio/index
-   vme
    w1
    xillybus
 

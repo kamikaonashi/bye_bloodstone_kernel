@@ -343,7 +343,7 @@ static void kthread_fetch_affinity(struct kthread *kthread, struct cpumask *cpum
 	}
 
 	cpumask_and(cpumask, pref, housekeeping_cpumask(HK_TYPE_DOMAIN));
-	if (cpumask_empty(cpumask))
+	if (!cpumask_intersects(cpumask, cpu_online_mask))
 		cpumask_copy(cpumask, housekeeping_cpumask(HK_TYPE_DOMAIN));
 }
 
@@ -570,8 +570,7 @@ static void __kthread_bind_mask(struct task_struct *p, const struct cpumask *mas
 		return;
 	}
 
-	scoped_guard (raw_spinlock_irqsave, &p->pi_lock)
-		set_cpus_allowed_force(p, mask);
+	set_cpus_allowed_force(p, mask);
 
 	/* It's safe because the task is inactive. */
 	p->flags |= PF_NO_SETAFFINITY;
@@ -866,8 +865,7 @@ int kthread_affine_preferred(struct task_struct *p, const struct cpumask *mask)
 	list_add_tail(&kthread->affinity_node, &kthread_affinity_list);
 	kthread_fetch_affinity(kthread, affinity);
 
-	scoped_guard (raw_spinlock_irqsave, &p->pi_lock)
-		set_cpus_allowed_force(p, affinity);
+	set_cpus_allowed_force(p, affinity);
 
 	mutex_unlock(&kthread_affinity_lock);
 out:

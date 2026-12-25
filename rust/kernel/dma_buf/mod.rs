@@ -5,3 +5,13 @@
 pub mod buf;
 
 pub use buf::{CpuAccess, DmaBuf, DmaBufAttachment, DmaBufMapping, DmaBufVmap};
+pub mod dma_fence;
+
+pub use self::dma_fence::{
+    DriverFence,
+    Fence,
+    FenceCallback,
+    FenceCallbackRegistration,
+    FenceContext,
+    FenceContextOps, //
+};

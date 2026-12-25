@@ -33,10 +33,13 @@ pub(crate) struct AshmemToggleMisc<T>(PhantomData<T>);
 impl<T: AshmemToggle> AshmemToggleMisc<T> {
     pub(crate) fn new() -> Result<Pin<KBox<MiscDeviceRegistration<AshmemToggleMisc<T>>>>> {
         KBox::pin_init(
-            MiscDeviceRegistration::register(
-                MiscDeviceOptions { name: T::NAME },
-                Ok(AshmemToggleMisc(PhantomData)),
-            ),
+            // SAFETY: The registration is stored in `AshmemModule` and never leaked.
+            unsafe {
+                MiscDeviceRegistration::register(
+                    MiscDeviceOptions { name: T::NAME },
+                    Ok(AshmemToggleMisc(PhantomData)),
+                )
+            },
             GFP_KERNEL,
         )
     }

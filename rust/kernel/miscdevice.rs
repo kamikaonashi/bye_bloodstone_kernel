@@ -9,7 +9,8 @@
 //! Reference: <https://www.kernel.org/doc/html/latest/driver-api/misc_devices.html>
 
 use crate::{
-    bindings, container_of,
+    bindings,
+    container_of,
     device::Device,
     error::to_result,
     fs::{
@@ -32,7 +33,10 @@ use crate::{
         Opaque, //
     }, //
 };
-use core::{marker::PhantomData, ops::Deref};
+use core::{
+    marker::PhantomData,
+    ops::Deref, //
+};
 
 /// Options for creating a misc device.
 #[derive(Copy, Clone)]
@@ -81,10 +85,18 @@ unsafe impl<T: Sync> Sync for MiscDeviceRegistration<T> {}
 
 impl<T: MiscDevice> MiscDeviceRegistration<T> {
     /// Register a misc device.
-    pub fn register(
+    ///
+    /// # Safety
+    ///
+    /// The caller must not `mem::forget()` the returned [`MiscDeviceRegistration`] or otherwise
+    /// prevent its [`Drop`] implementation from running.
+    pub unsafe fn register<'a>(
         opts: MiscDeviceOptions,
-        data: impl PinInit<T, Error>,
-    ) -> impl PinInit<Self, Error> {
+        data: impl PinInit<T, Error> + 'a,
+    ) -> impl PinInit<Self, Error> + 'a
+    where
+        T: 'a,
+    {
         try_pin_init!(Self {
             data <- data,
             inner <- Opaque::try_ffi_init(move |slot: *mut bindings::miscdevice| {
@@ -93,11 +105,13 @@ impl<T: MiscDevice> MiscDeviceRegistration<T> {
 
                 // SAFETY: We just wrote the misc device options to the slot. The miscdevice will
                 // get unregistered before `slot` is deallocated because the memory is pinned and
-                // the destructor of this type deallocates the memory.
+                // the caller guarantees that the destructor of this type will run.
                 //
-                // The `data` field is already initialized and is `Sync + 'static`, so it is sound
-                // for the `open` callback to access `&MiscDeviceRegistration<T>` until
-                // `misc_deregister` returns.
+                // The `data` field is already initialized and is only dropped after
+                // `misc_deregister` in `PinnedDrop::drop`. Since `T: Sync` and the caller
+                // guarantees that `Drop` will run before `T` becomes invalid, it is sound for the
+                // `open` callback to access `&MiscDeviceRegistration<T>` until `misc_deregister`
+                // returns.
                 //
                 // INVARIANT: If this returns `Ok(())`, then the `slot` will contain a registered
                 // misc device.
@@ -140,7 +154,7 @@ impl<T> PinnedDrop for MiscDeviceRegistration<T> {
 
 /// Trait implemented by the data stored in a [`MiscDeviceRegistration`].
 #[vtable]
-pub trait MiscDevice: Sized + Sync + 'static {
+pub trait MiscDevice: Sized + Sync {
     /// The type of the data stored in each file for this miscdevice.
     ///
     /// This type must be pointer-sized, so it will usually be a [`KBox`] or [`Arc`].
