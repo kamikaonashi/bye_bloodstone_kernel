@@ -77,6 +77,8 @@ int qcom_scm_iommu_secure_ptbl_init(u64 addr, u32 size, u32 spare);
 int qcom_scm_iommu_set_cp_pool_size(u32 spare, u32 size);
 int qcom_scm_mem_protect_video_var(u32 cp_start, u32 cp_size,
 				   u32 cp_nonpixel_start, u32 cp_nonpixel_size);
+int qcom_scm_mem_protect_sd_ctrl(u32 devid, phys_addr_t mem_addr, u64 mem_size,
+				 u32 vmid);
 int qcom_scm_assign_mem(phys_addr_t mem_addr, size_t mem_sz, u64 *src,
 			const struct qcom_scm_vmperm *newvm,
 			unsigned int dest_cnt);
@@ -160,10 +162,89 @@ static inline int qcom_scm_qseecom_app_send(u32 app_id,
 
 #endif /* CONFIG_QCOM_QSEECOM */
 
+int qcom_scm_invoke_smc_legacy(phys_addr_t in_buf, size_t in_buf_size,
+			       phys_addr_t out_buf, size_t out_buf_size,
+			       int32_t *result, u64 *response_type,
+			       unsigned int *data);
+int qcom_scm_invoke_smc(phys_addr_t in_buf, size_t in_buf_size,
+			phys_addr_t out_buf, size_t out_buf_size,
+			int32_t *result, u64 *response_type, unsigned int *data);
+int qcom_scm_invoke_callback_response(phys_addr_t out_buf, size_t out_buf_size,
+				      int32_t *result, u64 *response_type,
+				      unsigned int *data);
 int qcom_scm_qtee_invoke_smc(phys_addr_t inbuf, size_t inbuf_size,
 			     phys_addr_t outbuf, size_t outbuf_size,
 			     u64 *result, u64 *response_type);
 int qcom_scm_qtee_callback_response(phys_addr_t buf, size_t buf_size,
 				    u64 *result, u64 *response_type);
+
+
+bool qcom_scm_dcvs_ca_available(void);
+bool qcom_scm_dcvs_core_available(void);
+int qcom_scm_dcvs_init_ca_v2(phys_addr_t addr, size_t size);
+int qcom_scm_dcvs_init_v2(phys_addr_t addr, size_t size, int *version);
+int qcom_scm_dcvs_reset(void);
+int qcom_scm_dcvs_update(int level, s64 total_time, s64 busy_time);
+int qcom_scm_dcvs_update_ca_v2(int level, s64 total_time, s64 busy_time, int context_count);
+int qcom_scm_dcvs_update_v2(int level, s64 total_time, s64 busy_time);
+int qcom_scm_io_reset(void);
+int qcom_scm_kgsl_dcvs_tuning(u32 mingap, u32 penalty, u32 numbusy);
+int qcom_scm_kgsl_init_regs(u32 gpu_req);
+int qcom_scm_kgsl_set_smmu_aperture(unsigned int num_context_bank);
+int qcom_scm_kgsl_set_smmu_lpac_aperture(unsigned int num_context_bank);
+int qcom_scm_pas_shutdown_retry(u32 peripheral);
+
+
+/* Shared with the vendor secure_buffer driver */
+struct qcom_scm_current_perm_info {
+	__le32 vmid;
+	__le32 perm;
+	__le64 ctx;
+	__le32 ctx_size;
+	__le32 unused;
+};
+
+struct qcom_scm_mem_map_info {
+	__le64 mem_addr;
+	__le64 mem_size;
+};
+
+static inline void qcom_scm_populate_vmperm_info(
+		struct qcom_scm_current_perm_info *destvm, int vmid, int perm)
+{
+	if (!destvm)
+		return;
+	destvm->vmid = cpu_to_le32(vmid);
+	destvm->perm = cpu_to_le32(perm);
+	destvm->ctx = 0;
+	destvm->ctx_size = 0;
+}
+
+static inline void qcom_scm_populate_mem_map_info(
+		struct qcom_scm_mem_map_info *mem_to_map,
+		phys_addr_t mem_addr, size_t mem_size)
+{
+	if (!mem_to_map)
+		return;
+	mem_to_map->mem_addr = cpu_to_le64(mem_addr);
+	mem_to_map->mem_size = cpu_to_le64(mem_size);
+}
+
+int qcom_scm_assign_mem_regions(struct qcom_scm_mem_map_info *mem_regions,
+				size_t mem_regions_sz, u32 *srcvms, size_t src_sz,
+				struct qcom_scm_current_perm_info *newvms,
+				size_t newvms_sz);
+
+/* Vendor ICE key calls (crypto-qti / hwkm_v1) */
+int qcom_scm_clear_ice_key(uint32_t index, unsigned int ce);
+int qcom_scm_config_set_ice_key(uint32_t index, phys_addr_t paddr, size_t size,
+				uint32_t cipher, unsigned int data_unit, unsigned int ce);
+int qcom_scm_derive_raw_secret(phys_addr_t paddr_key, size_t size_key,
+			       phys_addr_t paddr_secret, size_t size_secret);
+int qcom_scm_hibernate_exit(void);
+
+/* Vendor IPA register-unlock vector and secure dump policy. */
+int qcom_scm_mem_protect_region_id(phys_addr_t paddr, size_t size);
+int qcom_scm_get_sec_dump_state(u32 *dump_state);
 
 #endif

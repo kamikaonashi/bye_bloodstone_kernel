@@ -115,6 +115,7 @@ int qcom_scm_shm_bridge_enable(struct device *scm_dev);
 #define QCOM_SCM_INFO_IS_CALL_AVAIL	0x01
 
 #define QCOM_SCM_SVC_MP				0x0c
+#define QCOM_SCM_MP_MEM_PROTECT_REGION_ID		0x10
 #define QCOM_SCM_MP_RESTORE_SEC_CFG		0x02
 #define QCOM_SCM_MP_IOMMU_SECURE_PTBL_SIZE	0x03
 #define QCOM_SCM_MP_IOMMU_SECURE_PTBL_INIT	0x04
@@ -122,6 +123,7 @@ int qcom_scm_shm_bridge_enable(struct device *scm_dev);
 #define QCOM_SCM_MP_VIDEO_VAR			0x08
 #define QCOM_SCM_MP_ASSIGN			0x16
 #define QCOM_SCM_MP_CP_SMMU_APERTURE_ID		0x1b
+#define QCOM_SCM_MP_CMD_SD_CTRL			0x18
 #define QCOM_SCM_MP_SHM_BRIDGE_ENABLE		0x1c
 #define QCOM_SCM_MP_SHM_BRIDGE_DELETE		0x1d
 #define QCOM_SCM_MP_SHM_BRIDGE_CREATE		0x1e
@@ -133,6 +135,10 @@ int qcom_scm_shm_bridge_enable(struct device *scm_dev);
 #define QCOM_SCM_SVC_ES			0x10	/* Enterprise Security */
 #define QCOM_SCM_ES_INVALIDATE_ICE_KEY	0x03
 #define QCOM_SCM_ES_CONFIG_SET_ICE_KEY	0x04
+#define QCOM_SCM_ES_CONFIG_SET_ICE_KEY_V2	0x05	/* vendor */
+#define QCOM_SCM_ES_CLEAR_ICE_KEY	0x06	/* vendor */
+#define QCOM_SCM_ES_DERIVE_RAW_SECRET	0x07	/* vendor name of DERIVE_SW_SECRET */
+#define QCOM_SCM_ES_HIBERNATE_EXIT	0x0b	/* vendor */
 #define QCOM_SCM_ES_DERIVE_SW_SECRET	0x07
 #define QCOM_SCM_ES_GENERATE_ICE_KEY	0x08
 #define QCOM_SCM_ES_PREPARE_ICE_KEY	0x09
@@ -192,5 +198,19 @@ static inline int qcom_scm_remap_error(int err)
 	}
 	return -EINVAL;
 }
+
+
+#define QCOM_SCM_SVC_DCVS			0x0D
+#define QCOM_SCM_DCVS_RESET			0x07
+#define QCOM_SCM_DCVS_UPDATE			0x08
+#define QCOM_SCM_DCVS_INIT			0x09
+#define QCOM_SCM_DCVS_UPDATE_V2			0x0a
+#define QCOM_SCM_DCVS_INIT_V2			0x0b
+#define QCOM_SCM_DCVS_INIT_CA_V2		0x0c
+#define QCOM_SCM_DCVS_UPDATE_CA_V2		0x0d
+#define QCOM_SCM_DCVS_TUNING			0x0e
+#define QCOM_SCM_IO_RESET			0x03
+#define QCOM_SCM_CP_APERTURE_REG		0x0
+#define QCOM_SCM_CP_LPAC_APERTURE_REG		0x1
 
 #endif

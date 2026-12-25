@@ -315,4 +315,11 @@ source "drivers/firmware/smccc/Kconfig"
 source "drivers/firmware/tegra/Kconfig"
 source "drivers/firmware/xilinx/Kconfig"
 
+config QTEE_SHM_BRIDGE
+	bool "QTI TEE shared memory bridge"
+	depends on QCOM_SCM
+	help
+	  QTEE shared memory bridge driver: kernel API to share memory with
+	  TrustZone through the shared memory bridge (needed by qseecom).
+
 endmenu

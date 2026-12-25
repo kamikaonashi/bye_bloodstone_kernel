@@ -41,3 +41,5 @@ obj-y				+= samsung/
 obj-y				+= smccc/
 obj-y				+= tegra/
 obj-y				+= xilinx/
+obj-$(CONFIG_QTEE_SHM_BRIDGE) += qtee_shmbridge.o
+CFLAGS_qtee_shmbridge.o += -Wno-error
