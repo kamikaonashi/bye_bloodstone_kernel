@@ -607,6 +607,16 @@ source "drivers/misc/pvpanic/Kconfig"
 source "drivers/misc/mchp_pci1xxxx/Kconfig"
 source "drivers/misc/keba/Kconfig"
 source "drivers/misc/amd-sbi/Kconfig"
+config QSEECOM
+	tristate "QTI Secure Execution Environment Communicator"
+	depends on QCOM_SCM && QTEE_SHM_BRIDGE
+	help
+	  /dev/qseecom for the Keymaster/Gatekeeper HALs.
+
+config QSEECOM_PROXY
+	tristate "qseecom proxy for kernel clients"
+	depends on QSEECOM
+
 source "drivers/misc/rp1/Kconfig"
 source "drivers/misc/issei/Kconfig"
 endmenu
