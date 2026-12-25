@@ -1,0 +1,45 @@
+# vendor one-element arrays (struct ipa_ioc_add_hdr.hdr[1] etc.): the GKI
+# UBSAN bounds trap panics on them; the vendor kernels never had UBSAN.
+UBSAN_SANITIZE := n
+
+# SPDX-License-Identifier: GPL-2.0-only
+DATAIPADRVTOP = $(srctree)/techpack/dataipa/drivers/platform/msm
+
+# Same vendor-SI IPA v4 profile selected by ARCH_BLAIR on 6.1.
+LINUXINCLUDE += -include $(srctree)/techpack/dataipa/config/dataipa_vendor_ipav4.h
+include $(srctree)/techpack/dataipa/config/dataipa_GKI_ipav4.conf
+
+ifneq (,$(filter $(CONFIG_IPA3) $(CONFIG_GSI),y m))
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/include
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/include/linux
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/include/uapi
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/gsi
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/gsi/gsihal
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_v3
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_v3/ipahal
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_clients
+ifneq (,$(filter $(CONFIG_IPA_KERNEL_TESTS_MODULE),y m))
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_test_module
+endif
+endif
+
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP),y m))
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_v3/dump
+endif
+
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_4_5),y m))
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_v3/dump/ipa4.5
+endif
+
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_5_0),y m))
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_v3/dump/ipa5.0
+endif
+
+ifneq (,$(filter $(CONFIG_IPA3_REGDUMP_IPA_5_5),y m))
+LINUXINCLUDE += -I$(DATAIPADRVTOP)/ipa/ipa_v3/dump/ipa5.5
+endif
+
+
+obj-$(CONFIG_GSI) += gsi/
+obj-$(CONFIG_IPA3) += ipa/

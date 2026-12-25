@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+UBSAN_SANITIZE := n
+# Vendor cross-file entry points do not consistently have header prototypes.
+subdir-ccflags-y += -Wno-missing-prototypes
+# Vendor debug format strings and allocated zero-length UAPI tails predate
+# ACK's warning defaults. Keep the ABI layouts, as for the other techpacks.
+subdir-ccflags-y += -Wno-format -Wno-array-bounds
+subdir-ccflags-y += -DGSI_TRACE_INCLUDE_PATH=../../techpack/dataipa/drivers/platform/msm/gsi
+subdir-ccflags-y += -DIPA_TRACE_INCLUDE_PATH=../../techpack/dataipa/drivers/platform/msm/ipa/ipa_v3
+subdir-ccflags-y += -DRNDIS_TRACE_INCLUDE_PATH=../../techpack/dataipa/drivers/platform/msm/ipa/ipa_clients
+obj-y += drivers/platform/msm/

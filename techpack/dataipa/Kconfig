@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config QTI_DATAIPA_BLAIR
+	tristate "Qualcomm IPA/GSI for blair (IPA 4.11)"
+	depends on ARCH_QCOM && NET && INET && IOMMU_SUPPORT
+	depends on m
+	select QCOM_QMI_HELPERS
+	select QCOM_MDT_LOADER
+	select IPA3
+	select RMNET_MEM
+	help
+	  Qualcomm IPA driver: gsim, ipam and ipanetm.
+
+config IPA3
+	tristate
