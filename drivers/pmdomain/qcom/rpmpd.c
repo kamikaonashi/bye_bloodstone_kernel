@@ -1139,7 +1139,10 @@ static int rpmpd_probe(struct platform_device *pdev)
 			pm_genpd_add_subdomain(rpmpds[i]->parent, &rpmpds[i]->pd);
 	}
 
-	return of_genpd_add_provider_onecell(pdev->dev.of_node, data);
+	i = of_genpd_add_provider_onecell(pdev->dev.of_node, data);
+	if (i)
+		dev_err(&pdev->dev, "of_genpd_add_provider_onecell failed: %d\n", i);
+	return i;
 }
 
 static void rpmpd_sync_state(struct device *dev)

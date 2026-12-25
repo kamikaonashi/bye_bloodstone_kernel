@@ -29,7 +29,7 @@ config QCOM_RPMHPD
 config QCOM_RPMPD
 	tristate "Qualcomm RPM Power domain driver"
 	depends on PM && OF
-	depends on QCOM_SMD_RPM
+	depends on QCOM_SMD_RPM || MSM_RPM_SMD
 	select PM_GENERIC_DOMAINS
 	select PM_GENERIC_DOMAINS_OF
 	help
