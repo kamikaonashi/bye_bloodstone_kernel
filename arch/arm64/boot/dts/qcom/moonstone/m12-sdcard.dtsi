@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* MicroSD slot */
+#include <dt-bindings/gpio/gpio.h>
+
+&ack_rpmpd_opp_table {
+	ack_rpmpd_opp_low_svs: opp3 { };
+	ack_rpmpd_opp_svs_plus: opp5 { };
+};
+
+/* L22A only feeds the slot */
+&L22A {
+	regulator-min-microvolt = <2960000>;
+	regulator-max-microvolt = <2960000>;
+};
+
+&sdhc_2 {
+	compatible = "qcom,sm6375-sdhci", "qcom,sdhci-msm-v5";
+	clocks = <&gcc GCC_SDCC2_AHB_CLK>,
+		 <&gcc GCC_SDCC2_APPS_CLK>,
+		 <&ack_rpmcc RPM_SMD_XO_CLK_SRC>;
+	clock-names = "iface", "core", "xo";
+	resets = <&gcc GCC_SDCC2_BCR>;
+
+	/delete-property/ qcom,dll-hsr-list;
+	qcom,dll-config = <0x0007642c>;
+	qcom,ddr-config = <0x80040868>;
+	/delete-property/ qcom,iommu-dma;
+	/delete-property/ qcom,iommu-dma-addr-pool;
+	/delete-property/ qcom,iommu-geometry;
+
+	/delete-property/ vdd-supply;
+	/delete-property/ qcom,vdd-voltage-level;
+	/delete-property/ qcom,vdd-current-level;
+	/delete-property/ vdd-io-supply;
+	/delete-property/ qcom,vdd-io-voltage-level;
+	/delete-property/ qcom,vdd-io-current-level;
+	vmmc-supply = <&L22A>;
+	vqmmc-supply = <&L5A>;
+
+	power-domains = <&ack_rpmpd SM6375_VDDCX>;
+	operating-points-v2 = <&sdhc2_icc_opp_table>;
+	status = "okay";
+
+	/delete-node/ qos0;
+	/delete-node/ qos1;
+
+	sdhc2_icc_opp_table: opp-table {
+		compatible = "operating-points-v2";
+
+		opp-100000000 {
+			opp-hz = /bits/ 64 <100000000>;
+			required-opps = <&ack_rpmpd_opp_low_svs>;
+			opp-peak-kBps = <250000 133320>;
+			opp-avg-kBps = <50000 0>;
+		};
+
+		opp-202000000 {
+			opp-hz = /bits/ 64 <202000000>;
+			required-opps = <&ack_rpmpd_opp_svs_plus>;
+			opp-peak-kBps = <800000 300000>;
+			opp-avg-kBps = <104000 0>;
+		};
+	};
+};

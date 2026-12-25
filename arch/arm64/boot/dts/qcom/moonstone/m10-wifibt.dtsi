@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Blair WCN3988 */
+#include <dt-bindings/interrupt-controller/arm-gic.h>
+#include <dt-bindings/clock/qcom,sm6375-gcc.h>
+&soc {
+	#address-cells = <1>;
+	#size-cells = <1>;
+	qcom,smp2p-modem {
+		smp2p_wlan_1_in: qcom,smp2p-wlan-1-in {
+			qcom,entry-name = "wlan";
+			interrupt-controller;
+			#interrupt-cells = <2>;
+		};
+	};
+
+	icnss: wifi@c800000 {
+		compatible = "qcom,icnss";
+		reg = <0xc800000 0x800000>, <0xb0000000 0x10000>;
+		reg-names = "membase", "smmu_iova_ipa";
+		interrupt-parent = <&intc>;
+		iommus = <&apps_smmu 0x80 0x1>;
+		interrupts = <GIC_SPI 358 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 359 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 360 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 361 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 362 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 363 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 364 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 365 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 366 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 367 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 368 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 369 IRQ_TYPE_LEVEL_HIGH>;
+		qcom,iommu-dma = "fastmap";
+		qcom,wlan;
+		wlan-ipa-disabled;
+		qcom,wlan-msa-fixed-region = <&pil_wlan_mem>;
+		qcom,iommu-dma-addr-pool = <0xa0000000 0x10000000>;
+		vdd-cx-mx-supply = <&L2E>;
+		vdd-1.8-xo-supply = <&L16A>;
+		vdd-1.3-rfa-supply = <&L2A>;
+		vdd-3.3-ch1-supply = <&L21A>;
+		vdd-3.3-ch0-supply = <&L23A>;
+		vdd-smps-supply = <&S5A>;
+		qcom,vdd-cx-mx-config = <640000 640000>;
+		qcom,vdd-3.3-ch1-config = <3000000 3312000>;
+		qcom,vdd-3.3-ch0-config = <3000000 3312000>;
+		qcom,smp2p_map_wlan_1_in {
+			interrupts-extended = <&smp2p_wlan_1_in 0 0>,
+					      <&smp2p_wlan_1_in 1 0>;
+			interrupt-names = "qcom,smp2p-force-fatal-error",
+					  "qcom,smp2p-early-crash-ind";
+		};
+	};
+
+	bluetooth: bt_wcn3990 {
+		compatible = "qcom,wcn3990";
+		qcom,bt-sw-ctrl-gpio = <&tlmm 69 0>;
+		qcom,bt-vdd-smps-supply = <&S5A>;
+		qcom,bt-vdd-io-supply = <&L9A>;
+		qcom,bt-vdd-core-supply = <&L2A>;
+		qcom,bt-vdd-pa-supply = <&L23A>;
+		qcom,bt-vdd-xtal-supply = <&L16A>;
+		qcom,bt-vdd-smps-config = <984000 984000 1 0>;
+		qcom,bt-vdd-io-config = <1700000 1900000 1 0>;
+		qcom,bt-vdd-core-config = <1304000 1304000 1 0>;
+		qcom,bt-vdd-pa-config = <3000000 3312000 1 0>;
+		qcom,bt-vdd-xtal-config = <1700000 1900000 1 0>;
+	};
+};
+
+&qupv3_0 {
+	/* 0x4ac0000 is WRAP0 in the upstream GCC binding. */
+	clocks = <&gcc GCC_QUPV3_WRAP_0_M_AHB_CLK>,
+		 <&gcc GCC_QUPV3_WRAP_0_S_AHB_CLK>;
+};
+
+&qupv3_se1_4uart {
+	compatible = "qcom,geni-uart";
+	clock-names = "se";
+	interrupts-extended = <&intc GIC_SPI 328 IRQ_TYPE_LEVEL_HIGH>,
+			      <&tlmm 64 IRQ_TYPE_EDGE_FALLING>;
+	interrupt-names = "uart", "wakeup";
+	pinctrl-names = "default", "sleep";
+	pinctrl-0 = <&qupv3_se1_cts>, <&qupv3_se1_rts>,
+		    <&qupv3_se1_tx>, <&qupv3_se1_rx_active>;
+	pinctrl-1 = <&qupv3_se1_cts>, <&qupv3_se1_rts>,
+		    <&qupv3_se1_tx>, <&qupv3_se1_rx_wake>;
+	status = "okay";
+};

@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/dts-v1/;
+
+#include "blair.dtsi"
+#include <dt-bindings/power/qcom-rpmpd.h>
+#include "moonstone/blair-moonstone-qrd.dtsi"
+#include "moonstone/moonstone-memory.dtsi"
+#include "moonstone/moonstone-regulator.dtsi"
+
+/ {
+	model = "Xiaomi moonstone / sunstone";
+	compatible = "xiaomi,moonstone", "qcom,blair-qrd", "qcom,blair", "qcom,qrd";
+	qcom,board-id = <0x1000b 0>;
+	qcom,pmic-id-size = <4>;
+	qcom,pmic-id = <0x2d 0 0 0>;
+};
+
+&{/chosen} {
+	bootargs = "androidboot.hardware=qcom androidboot.usbcontroller=4e00000.dwc3 firmware_class.path=/vendor/firmware";
+};
+
+&firmware {
+	/delete-node/ android;
+
+	android {
+		compatible = "android,firmware";
+
+		vbmeta {
+			compatible = "android,vbmeta";
+			parts = "vbmeta,boot,system,vendor,dtbo";
+		};
+	};
+};
+
+&qcom {
+	/delete-property/ mem-type;
+	pmsg-size = <0x100000>;
+	console-size = <0x100000>;
+};
+
+&gcc {
+	compatible = "qcom,sm6375-gcc", "syscon";
+	#power-domain-cells = <1>;
+};
+
+/* dispcc: enabled with the upstream binding in m3-display.dtsi */
+/* gpucc: enabled with the upstream binding in m4-gpu.dtsi */
+&tlmm {
+	compatible = "qcom,sm6375-tlmm";
+	/* wakeup-parent = <&mpm> stays deleted */
+	/delete-property/ wakeup-parent;
+};
+
+&rpmcc { status = "disabled"; };
+&rpm_bus {
+	/* No cluster power-off notifier */
+	/delete-property/ power-domains;
+	ack_rpmcc: clock-controller {
+		compatible = "qcom,rpmcc-sm6375";
+		#clock-cells = <1>;
+	};
+	ack_rpmpd: power-controller {
+		compatible = "qcom,sm6375-rpmpd";
+		#power-domain-cells = <1>;
+		operating-points-v2 = <&ack_rpmpd_opp_table>;
+
+		ack_rpmpd_opp_table: opp-table {
+			compatible = "operating-points-v2";
+
+			opp1 {
+				opp-level = <RPM_SMD_LEVEL_RETENTION>;
+			};
+
+			opp2 {
+				opp-level = <RPM_SMD_LEVEL_MIN_SVS>;
+			};
+
+			opp3 {
+				opp-level = <RPM_SMD_LEVEL_LOW_SVS>;
+			};
+
+			opp4 {
+				opp-level = <RPM_SMD_LEVEL_SVS>;
+			};
+
+			opp5 {
+				opp-level = <RPM_SMD_LEVEL_SVS_PLUS>;
+			};
+
+			opp6 {
+				opp-level = <RPM_SMD_LEVEL_NOM>;
+			};
+
+			opp7 {
+				opp-level = <RPM_SMD_LEVEL_NOM_PLUS>;
+			};
+
+			opp8 {
+				opp-level = <RPM_SMD_LEVEL_TURBO>;
+			};
+
+			opp9 {
+				opp-level = <RPM_SMD_LEVEL_TURBO_NO_CPR>;
+			};
+		};
+	};
+};
+
+&rpm_msg_ram {
+	compatible = "qcom,rpm-msg-ram", "mmio-sram";
+	#address-cells = <1>;
+	#size-cells = <1>;
+	ranges = <0x0 0x45f0000 0x7000>;
+
+	apss_mpm: sram@1b8 {
+		reg = <0x1b8 0x48>;
+	};
+};
+
+&mpm {
+	compatible = "qcom,mpm";
+	/delete-property/ reg;
+	/delete-property/ reg-names;
+	/delete-property/ qcom,num-mpm-irqs;
+	qcom,rpm-msg-ram = <&apss_mpm>;
+	mboxes = <&ipcc_mproc IPCC_CLIENT_AOP IPCC_MPROC_SIGNAL_SMP2P>;
+	qcom,mpm-pin-count = <96>;
+	qcom,mpm-pin-map = <5 296>,	/* SoundWire wake_irq */
+			   <12 422>,	/* DWC3 ss_phy_irq */
+			   <86 183>,	/* SPMI */
+			   <89 314>,	/* TSENS0 0C */
+			   <90 315>,	/* TSENS1 0C */
+			   <93 164>,	/* DWC3 dm_hs_phy_irq */
+			   <94 165>;	/* DWC3 dp_hs_phy_irq */
+	#power-domain-cells = <0>;
+};
+
+&apps_smmu {
+	compatible = "qcom,sm6375-smmu-500", "arm,mmu-500";
+	reg = <0x0c600000 0x100000>;
+	/delete-property/ reg-names;
+	/delete-property/ qcom,skip-init;
+	/delete-property/ qcom,handoff-smrs;
+	/delete-property/ qcom,regulator-names;
+	/delete-property/ vdd-supply;
+};
+
+&ufshc_mem {
+	/delete-property/ vdd-hba-supply;
+	/delete-property/ vdd-hba-fixed-regulator;
+	power-domains = <&gcc 1>; /* UFS_PHY_GDSC, upstream ID */
+	resets = <&gcc GCC_UFS_PHY_BCR>;
+	reset-names = "rst";
+	/* ACK uses actual gear numbers; Blair has no G4 support. */
+	limit-hs-gear = <3>;
+};
+
+&cpufreq_hw { clock-names = "xo", "alternate"; };
+&wdog {
+	compatible = "qcom,apss-wdt-sm6375", "qcom,kpss-wdt";
+	interrupts = <GIC_SPI 0 IRQ_TYPE_EDGE_RISING>;
+	clocks = <&sleep_clk>;
+	timeout-sec = <32>;
+};
+
+/* Warm PS_HOLD resets keep DDR (ramoops) across panics/bites */
+&pm6125_pon { qcom,ps-hold-warm-reset; };
+
+/* USB is adapted separately to ACK glue/PHY bindings (USB2, peripheral only). */
+#include "m1-disable.dtsi"
+
+#include "m1-usb.dtsi"
+#include "m2-remoteproc.dtsi"
+#include "m3-display.dtsi"
+#include "m4-gpu.dtsi"
+#include "m5-tee.dtsi"
+#include "m7-touch.dtsi"
+#include "m9-video.dtsi"
+#include "m10-thermal.dtsi"
+#include "m10-charger.dtsi"
+#include "m11-cpu-bw.dtsi"
+#include "m12-sdcard.dtsi"
+
+&debugcc {
+	status = "disabled";
+};
+
+&aliases {
+	i2c0 = &qupv3_se0_i2c;
+	i2c1 = &qupv3_se7_i2c;
+	i2c2 = &qupv3_se8_i2c;
+	i2c3 = &qupv3_se10_i2c;
+};
+#include "m10-vibrator.dtsi"
+#include "m10-fingerprint.dtsi"
+#include "m10-nfc.dtsi"
+#include "m10-consumerir.dtsi"
+/* no m10-leds */
+#include "camera/blair-camera.dtsi"
+#include "m14-thermal-bcl.dtsi"
+
+&gcc_camss_top_gdsc {
+	compatible = "moonstone,genpd-regulator";
+	/delete-property/ reg;
+	power-domains = <&gcc 2>; /* upstream CAMSS_TOP_GDSC */
+	parent-supply = <&S2E_LEVEL>;
+	moonstone,parent-min-level = <256>; /* NOM, as the video bridge */
+	status = "okay";
+};
+
+/* The cam-secure context bank stays */
+#include "m13-data.dtsi"
+

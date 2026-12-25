@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <dt-bindings/regulator/qcom,rpm-smd-regulator.h>
+#include "moonstone/fogos-gpu.dtsi"
+
+&gpucc {
+	compatible = "qcom,sm6375-gpucc";
+	/delete-property/ reg-names;
+	/delete-property/ vdd_cx-supply;
+	/delete-property/ vdd_mx-supply;
+	/delete-property/ vdd_gx-supply;
+	/delete-property/ clock-names;
+	clocks = <&ack_rpmcc RPM_SMD_XO_CLK_SRC>,
+		 <&gcc GCC_GPU_GPLL0_CLK_SRC>,
+		 <&gcc GCC_GPU_GPLL0_DIV_CLK_SRC>,
+		 <&gcc GCC_GPU_SNOC_DVM_GFX_CLK>;
+	power-domains = <&ack_rpmpd SM6375_VDDCX>;
+	#power-domain-cells = <1>;
+	status = "okay";
+};
+
+&gpu_cx_gdsc {
+	compatible = "moonstone,genpd-regulator";
+	power-domains = <&gpucc 0 /* GPU_CX_GDSC */>;
+	/* resume the GPU SMMU (also in GPU CX) whenever KGSL powers CX */
+	moonstone,pm-supplier = <&kgsl_smmu>;
+	/delete-property/ clocks;
+	/delete-property/ clock-names;
+	status = "okay";
+};
+
+&gpu_gx_gdsc {
+	compatible = "moonstone,genpd-regulator";
+	power-domains = <&gpucc 1 /* GPU_GX_GDSC */>;
+	/delete-property/ clocks;
+	/delete-property/ clock-names;
+	status = "okay";
+};
+
+&kgsl_smmu {
+	compatible = "qcom,sm6375-smmu-v2", "qcom,smmu-v2";
+	/delete-property/ qcom,regulator-names;
+	/delete-property/ vdd-supply;
+	clocks = <&gcc GCC_GPU_MEMNOC_GFX_CLK>;
+	clock-names = "bus";
+	power-domains = <&gpucc 0 /* GPU_CX_GDSC */>;
+	status = "okay";
+};
+
+&msm_gpu {
+	/* upstream qcom,sm6375-gpucc.h numbering */
+	clocks = <&gpucc 11 /* GPU_CC_GX_GFX3D_CLK */>,
+		 <&gpucc 8 /* GPU_CC_CXO_CLK */>,
+		 <&gcc GCC_BIMC_GPU_AXI_CLK>,
+		 <&gpucc 2 /* GPU_CC_AHB_CLK */>,
+		 <&gcc GCC_GPU_MEMNOC_GFX_CLK>,
+		 <&gpucc 5 /* GPU_CC_CX_GMU_CLK */>;
+	vdd-parent-min-corner = <RPM_SMD_REGULATOR_LEVEL_TURBO>;
+	status = "okay";
+};

@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include "moonstone/moonstone-pmic.dtsi"
+
+&qupv3_se7_i2c {
+	compatible = "qcom,geni-i2c";
+	clock-names = "se";
+	clock-frequency = <400000>;
+	dmas = <&gpi_dma1 0 1 3>, <&gpi_dma1 1 1 3>;	/* SE1 of QUP1, QCOM_GPI_I2C */
+	dma-names = "tx", "rx";
+	/delete-property/ qcom,rtl_se;
+	status = "okay";
+};
+
+/* USB role switch */
+&ack_usb_dwc3 {
+	extcon = <&rpm>;
+	dr_mode = "otg";
+	/delete-property/ usb-role-switch;
+};
+
+/* The dwc3-qcom glue owns the VBUS override */
+&ack_usb {
+	extcon = <&rpm>;
+};
+
+&bq25890_int_gpio {
+	config {
+		/delete-property/ input-enable;
+	};
+};
+
+&ln8000_int_default {
+	config {
+		/delete-property/ input-enable;
+	};
+};
+
+&sc8551_int_default {
+	config {
+		/delete-property/ input-enable;
+	};
+};
+
+/* GPIO 48 (BQ25890 IRQ) is released with the moonstone TZ list in m10-fingerprint.dtsi. */

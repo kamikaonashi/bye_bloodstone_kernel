@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* moonstone display */
+#include <dt-bindings/clock/mdss-5nm-pll-clk.h>
+#include <dt-bindings/clock/qcom,dispcc-blair.h>
+#include "../display/holi-sde-display.dtsi"
+
+&pmr735a_gpios {
+	disp_pins {
+		disp_pins_reset: disp_pins_reset {
+			pins = "gpio2";
+			function = "func1";
+			qcom,drive-strength = <2>;
+			power-source = <1>;
+			bias-disable;
+			output-low;
+		};
+	};
+};
+
+&tlmm {
+	display_panel_avdd_default: display_panel_avdd_default {
+		mux {
+			pins = "gpio24";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio24";
+			drive-strength = <8>;
+			bias-disable = <0>;
+			output-high;
+		};
+	};
+};
+
+&soc {
+	/* The panel AVDD is not GPIO switched */
+	display_panel_avdd: display_gpio_regulator@1 {
+		compatible = "regulator-fixed";
+		regulator-name = "display_panel_avdd";
+		regulator-min-microvolt = <3000000>;
+		regulator-max-microvolt = <3000000>;
+		regulator-enable-ramp-delay = <233>;
+		regulator-boot-on;
+		pinctrl-names = "default";
+		pinctrl-0 = <&display_panel_avdd_default>;
+	};
+
+	display_panel_ibb: display_panel_ibb_stub {
+		compatible = "regulator-fixed";
+		regulator-name = "display_panel_ibb";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+	};
+};
+
+&sde_dsi {
+	vddio-supply = <&L13A>;
+	avdd-supply = <&display_panel_avdd>;
+	ibb-supply = <&display_panel_ibb>;
+	/delete-property/ lab-supply;
+
+	pinctrl-0 = <&sde_te_active &disp_pins_reset>;
+	qcom,dsi-default-panel = <&dsi_m17_38_0c_0a_fhd_dsc_video>;
+};
+
+&dsi_panel_pwr_supply_avdd {
+	qcom,panel-supply-entry@0 {
+		qcom,supply-min-voltage = <1860000>;
+		qcom,supply-max-voltage = <1860000>;
+	};
+};
+
+#include "dsi-panel-m17-38-0c-0a-fhdp-dsc-video.dtsi"
+#include "dsi-panel-m17-k6s-38-0c-0a-fhdp-dsc-video.dtsi"

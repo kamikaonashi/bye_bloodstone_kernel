@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <dt-bindings/interconnect/qcom,blair.h>
+#include <dt-bindings/clock/qcom,rpmcc.h>
+/* QCE remains opt-in: no driver binds until the manager loads its modules. */
+&qcom_cedev {
+	interconnect-names = "data_path";
+	interconnects = <&system_noc MASTER_CRYPTO_CORE0 &bimc SLAVE_EBI 0>;
+	qcom,icc_avg_bw = <384>;
+	qcom,icc_peak_bw = <384>;
+
+	/* RPM owns CE1; do not rely on the bootloader leaving its vote up. */
+	qcom,support-core-clk-only;
+	clock-names = "core_clk_src";
+	clocks = <&ack_rpmcc RPM_SMD_CE1_CLK>;
+};

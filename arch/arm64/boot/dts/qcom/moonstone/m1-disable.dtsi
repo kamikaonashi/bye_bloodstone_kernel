@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0-only
+&adsp_pas { status = "disabled"; };
+&cdsp_pas { status = "disabled"; };
+&modem_pas { status = "disabled"; };
+/* kgsl_smmu: enabled in m4-gpu.dtsi */
+/* msm_gpu: enabled in m4-gpu.dtsi */
+&sdhc_1 { status = "disabled"; };
+&sdhc_2 { status = "disabled"; };
+&usb0 { status = "disabled"; };
+&usb2_phy0 { status = "disabled"; };
+&usb_qmp_dp_phy { status = "disabled"; };

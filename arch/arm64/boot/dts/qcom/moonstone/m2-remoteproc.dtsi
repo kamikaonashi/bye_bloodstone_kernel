@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <dt-bindings/power/qcom-rpmpd.h>
+
+&adsp_pas {
+	compatible = "qcom,sm6375-adsp-pas";
+	/delete-property/ cx-supply;
+	/delete-property/ cx-uV-uA;
+	/delete-property/ mx-supply;
+	/delete-property/ mx-uV-uA;
+	/delete-property/ reg-names;
+	power-domains = <&ack_rpmpd SM6375_VDD_LPI_CX>,
+			<&ack_rpmpd SM6375_VDD_LPI_MX>;
+	power-domain-names = "lcx", "lmx";
+	firmware-name = "adsp.mdt";
+	status = "okay";
+};
+
+&cdsp_pas {
+	compatible = "qcom,sm6375-cdsp-pas";
+	/delete-property/ cx-supply;
+	/delete-property/ cx-uV-uA;
+	/delete-property/ reg-names;
+	power-domains = <&ack_rpmpd SM6375_VDDCX>;
+	power-domain-names = "cx";
+	firmware-name = "cdsp.mdt";
+	status = "okay";
+};
+
+&modem_pas {
+	compatible = "qcom,sm6375-mpss-pas";
+	/delete-property/ cx-supply;
+	/delete-property/ cx-uV-uA;
+	/delete-property/ reg-names;
+	power-domains = <&ack_rpmpd SM6375_VDDCX>;
+	power-domain-names = "cx";
+	firmware-name = "modem.mdt";
+	status = "okay";
+};

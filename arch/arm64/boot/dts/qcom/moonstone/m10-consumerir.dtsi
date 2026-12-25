@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+&qupv3_se2_spi {
+	compatible = "qcom,geni-spi";
+	clock-names = "se";
+	dmas = <&gpi_dma0 0 2 1>, <&gpi_dma0 1 2 1>;	/* SE2 of QUP0, QCOM_GPI_SPI */
+	dma-names = "tx", "rx";
+	status = "okay";
+
+	irled@0 {
+		compatible = "ir-spi-led";
+		reg = <0>;
+		spi-max-frequency = <19200000>;
+		status = "ok";
+	};
+};

@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <dt-bindings/interconnect/qcom,blair.h>
+
+&soc {
+	qcom,msm_gsi {
+		compatible = "qcom,msm_gsi";
+	};
+
+	qcom,rmnet-ipa {
+		compatible = "qcom,rmnet-ipa3";
+		qcom,rmnet-ipa-ssr;
+		qcom,ipa-platform-type-msm;
+		qcom,ipa-advertise-sg-support;
+		qcom,ipa-napi-enable;
+	};
+
+	ipa_hw: ipa@5800000 {
+		compatible = "qcom,ipa";
+		reg = <0x5800000 0x84000>, <0x5804000 0x23000>;
+		reg-names = "ipa-base", "gsi-base";
+		pas-ids = <15>;
+		firmware-names = "ipa_fws";
+		memory-regions = <&pil_ipa_fw_mem>;
+		interrupts = <GIC_SPI 257 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 259 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "ipa-irq", "gsi-irq";
+		qcom,ipa-hw-ver = <20>;
+		qcom,ipa-hw-mode = <0>;
+		qcom,platform-type = <1>;
+		qcom,ee = <0>;
+		qcom,use-ipa-tethering-bridge;
+		qcom,modem-cfg-emb-pipe-flt;
+		qcom,ipa-wdi2;
+		qcom,ipa-wdi2_over_gsi;
+		qcom,arm-smmu;
+		qcom,use-64-bit-dma-mask;
+		qcom,lan-rx-napi;
+		qcom,wan-use-skb-page;
+		qcom,rmnet-ctl-enable;
+		qcom,ipa-endp-delay-wa;
+		qcom,wan-rx-ring-size = <192>;
+		qcom,tx-wrapper-cache-max-size = <400>;
+		clock-names = "core_clk";
+		clocks = <&ack_rpmcc RPM_SMD_IPA_CLK>;
+		qcom,max_num_smmu_cb = <4>;
+		qcom,interconnect,num-cases = <5>;
+		qcom,interconnect,num-paths = <3>;
+		/* bimc is a two-cell provider (ID, TAG), others one cell. */
+		interconnects = <&system_noc MASTER_IPA &bimc SLAVE_EBI 0>,
+			<&system_noc MASTER_IPA &system_noc SLAVE_OCIMEM>,
+			<&bimc MASTER_AMPSS_M0 0 &config_noc SLAVE_IPA_CFG>;
+		interconnect-names = "ipa_to_ebi1", "ipa_to_imem", "appss_to_ipa";
+		qcom,no-vote = <0 0 0 0 0 0>;
+		qcom,svs2 = <80000 465000 80000 68570 80000 30>;
+		qcom,svs = <80000 2000000 80000 267461 80000 109890>;
+		qcom,nominal = <206000 4000000 206000 712961 206000 491520>;
+		qcom,turbo = <206000 5598900 206000 1436481 206000 491520>;
+		qcom,bus-vector-names = "MIN", "SVS2", "SVS", "NOMINAL", "TURBO";
+		qcom,throughput-threshold = <600 2500 5000>;
+		qcom,scaling-exceptions = <>;
+
+		qcom,smp2p_map_ipa_1_out {
+			compatible = "qcom,smp2p-map-ipa-1-out";
+			qcom,smem-states = <&smp2p_ipa_1_out 0>;
+			qcom,smem-state-names = "ipa-smp2p-out";
+		};
+		qcom,smp2p_map_ipa_1_in {
+			compatible = "qcom,smp2p-map-ipa-1-in";
+			interrupts-extended = <&smp2p_ipa_1_in 0 IRQ_TYPE_EDGE_RISING>;
+			interrupt-names = "ipa-smp2p-in";
+		};
+
+		ipa_smmu_ap: ipa-smmu-ap {
+			compatible = "qcom,ipa-smmu-ap-cb";
+			iommus = <&apps_smmu 0x4a0 0>;
+			qcom,iommu-dma-addr-pool = <0x20000000 0x20000000>;
+			qcom,additional-mapping = <0x0c123000 0x0c123000 0x2000>;
+			qcom,iommu-dma = "atomic";
+			qcom,ipa-q6-smem-size = <36864>;
+		};
+		ipa_smmu_wlan: ipa-smmu-wlan {
+			compatible = "qcom,ipa-smmu-wlan-cb";
+			iommus = <&apps_smmu 0x4a1 0>;
+			qcom,iommu-dma = "atomic";
+		};
+		ipa_smmu_uc: ipa-smmu-uc {
+			compatible = "qcom,ipa-smmu-uc-cb";
+			iommus = <&apps_smmu 0x4a2 0>;
+			qcom,iommu-dma-addr-pool = <0x20000000 0x20000000>;
+			qcom,iommu-dma = "atomic";
+		};
+		ipa_smmu_11ad: ipa-smmu-11ad {
+			compatible = "qcom,ipa-smmu-11ad-cb";
+			iommus = <&apps_smmu 0x4a3 0>;
+			qcom,shared-cb;
+		};
+	};
+};

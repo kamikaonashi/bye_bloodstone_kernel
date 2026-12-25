@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include "audio/holi-audio.dtsi"
+#include "audio/moonstone-audio.dtsi"
+
+&qupv3_se10_i2c {
+	compatible = "qcom,geni-i2c";
+	clock-names = "se";
+	clock-frequency = <400000>;
+	dmas = <&gpi_dma1 0 4 3>, <&gpi_dma1 1 4 3>;
+	dma-names = "tx", "rx";
+	/delete-property/ qcom,shared;
+	/delete-property/ qcom,leica-used-i2c;
+	status = "okay";
+};
+
+&msm_audio_ion {
+	iommus = <&apps_smmu 0xa1 0x0>;
+	/* Keep the vendor IOVA window */
+};
+
+&adsp_loader {
+	/* PAS already booted adsp.mdt */
+	/delete-property/ nvmem-cells;
+	/delete-property/ nvmem-cell-names;
+	/delete-property/ adsp-fw-names;
+	/delete-property/ adsp-fw-bit-values;
+};
+
+&swr0 {
+	interrupts-extended = <&mpm 5 IRQ_TYPE_LEVEL_HIGH>,
+			     <&tlmm 128 IRQ_TYPE_LEVEL_HIGH>;
+};
+
+&{/aliases} {
+	swr0 = "/soc/qcom,msm-audio-apr/qcom,q6core-audio/bolero-cdc/va-macro@A730000/va_swr_master";
+	swr1 = "/soc/qcom,msm-audio-apr/qcom,q6core-audio/bolero-cdc/rx-macro@A600000/rx_swr_master";
+};
+
+/* BT/FM SLIMbus */
+&slim_msm {
+	status = "okay";
+
+	ngd@1 {
+		reg = <1>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+
+		btfmslim_codec: btfmslim-driver {
+			compatible = "slim217,221";
+			reg = <1 0>;
+		};
+	};
+};

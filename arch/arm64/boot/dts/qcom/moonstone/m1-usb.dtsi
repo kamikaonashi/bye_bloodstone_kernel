@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include <dt-bindings/clock/qcom,sm6375-gcc.h>
+
+&soc {
+	ack_usb_hsphy: phy@162b000 {
+		compatible = "qcom,sm6375-usb-hs-phy", "qcom,usb-snps-hs-7nm-phy";
+		reg = <0x162b000 0x400>;
+		clocks = <&ack_rpmcc RPM_SMD_XO_CLK_SRC>;
+		clock-names = "ref";
+		resets = <&gcc GCC_QUSB2PHY_PRIM_BCR>;
+		#phy-cells = <0>;
+		vdda-pll-supply = <&L7A>;
+		vdda18-supply = <&L10A>;
+		vdda33-supply = <&L7E>;
+	};
+
+	/* "ssusb": the shared bloodstone fstab mounts OTG storage from *.ssusb/*.dwc3/xhci-hcd.* */
+	ack_usb: ssusb@4ef8800 {
+		compatible = "qcom,sm6375-dwc3", "qcom,dwc3";
+		reg = <0x4ef8800 0x400>;
+
+		clocks = <&gcc GCC_CFG_NOC_USB3_PRIM_AXI_CLK>,
+			 <&gcc GCC_USB30_PRIM_MASTER_CLK>,
+			 <&gcc GCC_SYS_NOC_USB3_PRIM_AXI_CLK>,
+			 <&gcc GCC_USB30_PRIM_SLEEP_CLK>,
+			 <&gcc GCC_USB30_PRIM_MOCK_UTMI_CLK>,
+			 <&gcc GCC_USB3_PRIM_CLKREF_CLK>;
+		clock-names = "cfg_noc", "core", "iface", "sleep", "mock_utmi", "xo";
+
+		assigned-clocks = <&gcc GCC_USB30_PRIM_MOCK_UTMI_CLK>,
+				  <&gcc GCC_USB30_PRIM_MASTER_CLK>;
+		assigned-clock-rates = <19200000>, <133333333>;
+
+		interrupts-extended = <&intc GIC_SPI 302 IRQ_TYPE_LEVEL_HIGH>,
+				      <&intc GIC_SPI 254 IRQ_TYPE_LEVEL_HIGH>,
+				      <&mpm 94 IRQ_TYPE_EDGE_BOTH>,
+				      <&mpm 93 IRQ_TYPE_EDGE_BOTH>,
+				      <&mpm 12 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "pwr_event", "hs_phy_irq", "dp_hs_phy_irq",
+				  "dm_hs_phy_irq", "ss_phy_irq";
+
+		power-domains = <&gcc USB30_PRIM_GDSC>;
+		resets = <&gcc GCC_USB30_PRIM_BCR>;
+
+		interconnects = <&system_noc MASTER_USB3_0 &bimc SLAVE_EBI 0>,
+				<&bimc MASTER_AMPSS_M0 RPM_ACTIVE_TAG &config_noc SLAVE_USB3>;
+		interconnect-names = "usb-ddr", "apps-usb";
+
+		/* USB2 only until the QMP combo PHY is ported (upstream does the same) */
+		qcom,select-utmi-as-pipe-clk;
+
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges;
+
+		ack_usb_dwc3: dwc3@4e00000 {
+			compatible = "snps,dwc3";
+			reg = <0x4e00000 0xcd00>;
+			interrupts = <GIC_SPI 255 IRQ_TYPE_LEVEL_HIGH>;
+			maximum-speed = "high-speed";
+			dr_mode = "peripheral";
+			phys = <&ack_usb_hsphy>;
+			phy-names = "usb2-phy";
+			iommus = <&apps_smmu 0xe0 0x0>;
+
+			snps,hird-threshold = /bits/ 8 <0x10>;
+			snps,usb2-gadget-lpm-disable;
+			snps,dis_u2_susphy_quirk;
+			snps,is-utmi-l1-suspend;
+			snps,dis-u1-entry-quirk;
+			snps,dis-u2-entry-quirk;
+			snps,usb3_lpm_capable;
+			snps,has-lpm-erratum;
+			tx-fifo-resize;
+		};
+	};
+};

@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Camera LDO for moonstone */
+&qupv3_se10_i2c {
+	wl2866d@28 {
+		compatible = "xiaomi,wl2866d";
+		en-gpio = <&tlmm 33 0>;
+		reg = <0x28>;
+		vin1-supply = <&S6A>;
+		vin1-voltage-level = <1350000 1350000>;
+		status = "ok";
+	};
+};

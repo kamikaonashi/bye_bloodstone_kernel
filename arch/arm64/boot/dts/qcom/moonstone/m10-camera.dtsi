@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/* Keep the shipping Xiaomi CamX slot, GPIO-sharing and rail contract. */
+#include <dt-bindings/clock/qcom,gcc-blair.h>
+#include <dt-bindings/msm-camera.h>
+#include "moonstone/moonstone-camera.dtsi"
+#include "moonstone/moonstone-wl2866d.dtsi"
+
+&qupv3_se10_i2c {
+	compatible = "qcom,geni-i2c";
+	clock-names = "se";
+	clock-frequency = <400000>;
+	dmas = <&gpi_dma1 0 4 3>, <&gpi_dma1 1 4 3>;
+	dma-names = "tx", "rx";
+	status = "okay";
+};

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-2.0-only
+#include "moonstone/moonstone-touchscreen.dtsi"
+
+&qupv3_se8_i2c {
+	compatible = "qcom,geni-i2c";
+	clock-names = "se";
+	clock-frequency = <400000>;
+	dmas = <&gpi_dma1 0 2 3>, <&gpi_dma1 1 2 3>;	/* SE2 of QUP1, QCOM_GPI_I2C */
+	dma-names = "tx", "rx";
+	/delete-property/ qcom,rtl_se;
+	/delete-property/ qcom,i2c-touch-active;
+	status = "okay";
+};
+
+&gpi_dma1 {
+	compatible = "qcom,sm6375-gpi-dma", "qcom,sm6350-gpi-dma";
+	#dma-cells = <3>;
+	dma-channels = <10>;
+	dma-channel-mask = <0x1f>;
+	/delete-property/ reg-names;
+	/delete-property/ qcom,max-num-gpii;
+	/delete-property/ qcom,gpii-mask;
+	/delete-property/ qcom,ev-factor;
+	/delete-property/ qcom,iommu-dma-addr-pool;
+	/delete-property/ qcom,gpi-ee-offset;
+	status = "okay";
+};

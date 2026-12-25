@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-2.0-only
+
+&tlmm {
+	nfc {
+		nfc_int_active: nfc_int_active {
+			/* active state */
+			mux {
+				/* GPIO 9: NFC Read Interrupt */
+				pins = "gpio9";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio9";
+				drive-strength = <2>; /* 2 MA */
+				bias-pull-down;
+			};
+		};
+
+		nfc_int_suspend: nfc_int_suspend {
+			/* sleep state */
+			mux {
+				/* GPIO 9: NFC Read Interrupt */
+				pins = "gpio9";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio9";
+				drive-strength = <2>; /* 2 MA */
+				bias-pull-down;
+			};
+		};
+
+		nfc_enable_active: nfc_enable_active {
+			mux {
+				/* 6: Enable, 8: Firmware, 7: CLOCK */
+				pins = "gpio6", "gpio8", "gpio7";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio6", "gpio8", "gpio7";
+				drive-strength = <2>; /* 2 MA */
+				bias-disable;
+			};
+		};
+
+		nfc_enable_suspend: nfc_enable_suspend {
+			mux {
+				/* 6: Enable, 8: Firmware, 7: CLOCK */
+				pins = "gpio6", "gpio8", "gpio7";
+				function = "gpio";
+			};
+
+			config {
+				pins = "gpio6", "gpio8", "gpio7";
+				drive-strength = <2>; /* 2 MA */
+				bias-disable;
+			};
+		};
+	};
+};
+
+&qupv3_se0_i2c {
+	compatible = "qcom,geni-i2c";
+	clock-names = "se";
+	clock-frequency = <400000>;
+	dmas = <&gpi_dma0 0 0 3>, <&gpi_dma0 1 0 3>;	/* SE0 of QUP0, QCOM_GPI_I2C */
+	dma-names = "tx", "rx";
+	status = "okay";
+
+	st21nfc@8 {
+		clkreq-gpios = <&tlmm 7 0>;
+		clock-names = "nfc_ref_clk";
+		compatible = "st,st21nfc";
+		interrupt-parent = <&tlmm>;
+		interrupts = <9 0>;
+		irq-gpios = <&tlmm 9 0>;
+		pinctrl-0 = <&nfc_int_active
+			&nfc_enable_active>;
+		pinctrl-1 = <&nfc_int_suspend
+			&nfc_enable_suspend>;
+		pinctrl-names = "nfc_active", "nfc_suspend";
+		reg = <0x08>;
+		reset-gpios = <&tlmm 6 0>;
+		st,clk_pinctrl;
+		status = "ok";
+	};
+};
+
+&gpi_dma0 {
+	compatible = "qcom,sm6375-gpi-dma", "qcom,sm6350-gpi-dma";
+	#dma-cells = <3>;
+	dma-channels = <10>;
+	dma-channel-mask = <0x1f>;
+	/delete-property/ reg-names;
+	/delete-property/ qcom,max-num-gpii;
+	/delete-property/ qcom,gpii-mask;
+	/delete-property/ qcom,ev-factor;
+	/delete-property/ qcom,iommu-dma-addr-pool;
+	/delete-property/ qcom,gpi-ee-offset;
+	status = "okay";
+};
