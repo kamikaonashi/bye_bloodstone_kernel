@@ -148,6 +148,28 @@ config LEDS_AW2013
 	  To compile this driver as a module, choose M here: the module
 	  will be called leds-aw2013.
 
+config LEDS_AW2016
+	tristate "LED Support for AW2016"
+	depends on LEDS_CLASS && I2C
+	help
+		This option enables support for the AW2016 RGB LED connected
+		through I2C. Say Y to enable support for the AW2016 LED.
+
+config LEDS_QPNP_VIBRATOR_LDO_V2
+	tristate "Vibrator-LDO v2 support for QPNP PMIC"
+	depends on LEDS_CLASS && OF
+	help
+	  This option enables device driver support for the vibrator-ldo
+	  peripheral found on Qualcomm Technologies, Inc. QPNP PMICs.  The
+	  v2 variant (used by moonstone/SM6375) drives the vibrator through a
+	  GPIO/pinctrl switch rather than an SPMI LDO, so it needs no `reg`
+	  and no parent regmap.  It registers an LED class device "vibrator"
+	  with the state/duration/activate/heavy_mode/heavy_extra_ms sysfs
+	  attributes the vendor vibrator HAL expects.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called leds-qpnp-vibrator-ldo-v2.
+
 config LEDS_BCM6328
 	tristate "LED Support for Broadcom BCM6328"
 	depends on LEDS_CLASS
