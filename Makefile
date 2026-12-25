@@ -1540,6 +1540,7 @@ ifdef HEADER_ARCH
 else
 	$(Q)$(MAKE) $(hdr-inst)=include/uapi
 	$(Q)$(MAKE) $(hdr-inst)=arch/$(SRCARCH)/include/uapi
+	$(Q)$(CONFIG_SHELL) $(srctree)/scripts/headers_install_vendor.sh
 endif
 
 ifdef CONFIG_HEADERS_INSTALL
