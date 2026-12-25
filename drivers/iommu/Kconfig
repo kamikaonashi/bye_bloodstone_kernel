@@ -421,6 +421,14 @@ config IOMMU_DEBUG_PAGEALLOC
 	  line to activate the runtime checks.
 
 	  If unsure, say N.
+config QCOM_LAZY_MAPPING
+	bool "QTI lazy (delayed-unmap) dma-buf IOMMU mappings"
+	depends on IOMMU_DMA
+	help
+	  Keeps dma-buf IOMMU mappings cached per device until the buffer is
+	  freed (DMA_ATTR_DELAYED_UNMAP); used by the msm display driver and
+	  the qcom DMA-BUF heaps.  From the moonstone 6.1 tree.
+
 endif # IOMMU_SUPPORT
 
 source "drivers/iommu/generic_pt/Kconfig"

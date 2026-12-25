@@ -38,6 +38,8 @@
 
 #include <linux/fsl/mc.h>
 
+#include <linux/firmware/qcom/qcom_scm.h>
+
 #include "arm-smmu.h"
 #include "../../dma-iommu.h"
 
@@ -672,6 +674,112 @@ static int arm_smmu_alloc_context_bank(struct arm_smmu_domain *smmu_domain,
 	return __arm_smmu_alloc_bitmap(smmu->context_map, start, smmu->num_context_banks);
 }
 
+#define MS_SECPT_PAGES	64
+
+struct ms_secpt_pool {
+	spinlock_t lock;
+	void *base;
+	DECLARE_BITMAP(used, MS_SECPT_PAGES);
+};
+
+static void *ms_secpt_alloc(void *cookie, size_t size, gfp_t gfp)
+{
+	struct arm_smmu_domain *smmu_domain = cookie;
+	struct ms_secpt_pool *pool = smmu_domain->ms_secpt;
+	unsigned long flags;
+	void *va = NULL;
+	int i;
+
+	if (size > PAGE_SIZE)
+		return NULL;
+	spin_lock_irqsave(&pool->lock, flags);
+	i = find_first_zero_bit(pool->used, MS_SECPT_PAGES);
+	if (i < MS_SECPT_PAGES) {
+		__set_bit(i, pool->used);
+		va = pool->base + i * PAGE_SIZE;
+	}
+	spin_unlock_irqrestore(&pool->lock, flags);
+	if (va)
+		memset(va, 0, PAGE_SIZE);
+	else
+		dev_err_ratelimited(smmu_domain->smmu->dev,
+				    "secure page-table pool exhausted\n");
+	return va;
+}
+
+static void ms_secpt_free(void *cookie, void *pages, size_t size)
+{
+	struct arm_smmu_domain *smmu_domain = cookie;
+	struct ms_secpt_pool *pool = smmu_domain->ms_secpt;
+	unsigned long flags;
+
+	spin_lock_irqsave(&pool->lock, flags);
+	__clear_bit((pages - pool->base) / PAGE_SIZE, pool->used);
+	spin_unlock_irqrestore(&pool->lock, flags);
+}
+
+static int ms_secpt_setup(struct arm_smmu_domain *smmu_domain,
+			  struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
+{
+	struct qcom_scm_vmperm perms[2] = {
+		{ QCOM_SCM_VMID_HLOS, QCOM_SCM_PERM_RW },
+		{ 0, QCOM_SCM_PERM_READ },
+	};
+	u64 src = BIT(QCOM_SCM_VMID_HLOS);
+	struct ms_secpt_pool *pool;
+	struct page *page;
+	u32 vmid;
+	int ret;
+
+	/* CP clients enabled here: Venus and QCE's CP_BITSTREAM bank. */
+	if (!of_machine_is_compatible("xiaomi,moonstone") || !dev ||
+	    !(of_device_is_compatible(dev->of_node, "qcom,msm-vidc,context-bank") ||
+	      of_device_is_compatible(dev->of_node, "qcom,qcedev,context-bank")) ||
+	    of_property_read_u32(dev->of_node, "qcom,iommu-vmid", &vmid))
+		return 0;
+
+	pool = kzalloc(sizeof(*pool), GFP_KERNEL);
+	page = alloc_pages(GFP_KERNEL | __GFP_ZERO,
+			   get_order(MS_SECPT_PAGES * PAGE_SIZE));
+	if (!pool || !page) {
+		kfree(pool);
+		if (page)
+			__free_pages(page, get_order(MS_SECPT_PAGES * PAGE_SIZE));
+		return -ENOMEM;
+	}
+	spin_lock_init(&pool->lock);
+	pool->base = page_address(page);
+
+	/* clean the zeroed pages to PoC before another VM reads them */
+	{
+		struct device *sdev = smmu_domain->smmu->dev;
+		dma_addr_t dma = dma_map_single(sdev, pool->base,
+						MS_SECPT_PAGES * PAGE_SIZE,
+						DMA_TO_DEVICE);
+
+		if (!dma_mapping_error(sdev, dma))
+			dma_unmap_single(sdev, dma, MS_SECPT_PAGES * PAGE_SIZE,
+					 DMA_TO_DEVICE);
+	}
+	perms[1].vmid = vmid;
+	ret = qcom_scm_assign_mem(page_to_phys(page), MS_SECPT_PAGES * PAGE_SIZE,
+				  &src, perms, ARRAY_SIZE(perms));
+	if (ret) {
+		dev_err(dev, "assigning page tables to VM %u failed: %d\n",
+			vmid, ret);
+		/* still owned by HLOS: hand the pages back */
+		__free_pages(page, get_order(MS_SECPT_PAGES * PAGE_SIZE));
+		kfree(pool);
+		return ret;
+	}
+
+	smmu_domain->ms_secpt = pool;
+	pgtbl_cfg->alloc = ms_secpt_alloc;
+	pgtbl_cfg->free = ms_secpt_free;
+	dev_info(dev, "page tables shared with VM %u\n", vmid);
+	return 0;
+}
+
 static int arm_smmu_init_domain_context(struct arm_smmu_domain *smmu_domain,
 					struct arm_smmu_device *smmu,
 					struct device *dev)
@@ -801,6 +909,9 @@ static int arm_smmu_init_domain_context(struct arm_smmu_domain *smmu_domain,
 
 	if (smmu_domain->stage == ARM_SMMU_DOMAIN_S2)
 		cfg->vmid = cfg->cbndx + 1;
+	else if (of_machine_is_compatible("xiaomi,moonstone"))
+		/* Same ASIDs as the vendor kernel */
+		cfg->asid = cfg->cbndx + 1;
 	else
 		cfg->asid = cfg->cbndx;
 
@@ -822,6 +933,15 @@ static int arm_smmu_init_domain_context(struct arm_smmu_domain *smmu_domain,
 	if (smmu_domain->pgtbl_quirks)
 		pgtbl_cfg.quirks |= smmu_domain->pgtbl_quirks;
 
+	if (!smmu_domain->ms_secpt) {
+		ret = ms_secpt_setup(smmu_domain, &pgtbl_cfg, dev);
+		if (ret)
+			goto out_clear_smmu;
+	} else {
+		pgtbl_cfg.alloc = ms_secpt_alloc;
+		pgtbl_cfg.free = ms_secpt_free;
+	}
+
 	pgtbl_ops = alloc_io_pgtable_ops(fmt, &pgtbl_cfg, smmu_domain);
 	if (!pgtbl_ops) {
 		ret = -ENOMEM;
@@ -839,6 +959,21 @@ static int arm_smmu_init_domain_context(struct arm_smmu_domain *smmu_domain,
 	}
 
 	domain->geometry.force_aperture = true;
+	/* Address ranges the Wi-Fi and video firmware can reach */
+	if (of_machine_is_compatible("xiaomi,moonstone") && dev &&
+	    (of_device_is_compatible(dev->of_node, "qcom,icnss") ||
+	     of_device_is_compatible(dev->of_node, "qcom,msm-vidc,context-bank") ||
+	     of_device_is_compatible(dev->of_node, "qcom,ipa-smmu-ap-cb") ||
+	     of_device_is_compatible(dev->of_node, "qcom,ipa-smmu-uc-cb") ||
+	     of_device_is_compatible(dev->of_node, "qcom,msm-audio-ion"))) {
+		u32 pool[2];
+
+		if (!of_property_read_u32_array(dev->of_node,
+				"qcom,iommu-dma-addr-pool", pool, 2) && pool[1]) {
+			domain->geometry.aperture_start = pool[0];
+			domain->geometry.aperture_end = (u64)pool[0] + pool[1] - 1;
+		}
+	}
 
 	/* Initialise the context bank with our page table cfg */
 	arm_smmu_init_context_bank(smmu_domain, &pgtbl_cfg);

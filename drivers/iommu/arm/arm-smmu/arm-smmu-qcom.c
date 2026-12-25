@@ -430,6 +430,37 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
 	{ }
 };
 
+/* The vendor qcom,actlr table on the SMMU node, <sid mask value> triplets */
+static void moonstone_smmu_set_dt_actlr(struct arm_smmu_device *smmu,
+					int cbndx, struct device *dev)
+{
+	struct iommu_fwspec *fwspec = dev ? dev_iommu_fwspec_get(dev) : NULL;
+	const __be32 *prop;
+	int len, i, n;
+
+	if (!fwspec || !fwspec->num_ids ||
+	    !of_machine_is_compatible("xiaomi,moonstone"))
+		return;
+	prop = of_get_property(smmu->dev->of_node, "qcom,actlr", &len);
+	if (!prop || len % (3 * sizeof(u32)))
+		return;
+	n = len / (3 * sizeof(u32));
+	for (i = 0; i < n; i++) {
+		u32 sid = be32_to_cpup(prop + 3 * i);
+		u32 mask = be32_to_cpup(prop + 3 * i + 1);
+		u32 val = be32_to_cpup(prop + 3 * i + 2);
+		u16 dsid = FIELD_GET(ARM_SMMU_SMR_ID, fwspec->ids[0]);
+
+		if ((dsid & ~mask) == (sid & ~mask)) {
+			/* Keep MMU-500 next-page prefetch */
+			val &= ~BIT(1);
+			arm_smmu_cb_write(smmu, cbndx, ARM_SMMU_CB_ACTLR, val);
+			dev_dbg(dev, "cb%d ACTLR %#x (sid %#x)\n", cbndx, val, dsid);
+			return;
+		}
+	}
+}
+
 static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
 		struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
 {
@@ -444,6 +475,7 @@ static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
 
 	if (client_match)
 		qcom_smmu_set_actlr_dev(dev, smmu, cbndx, client_match);
+	moonstone_smmu_set_dt_actlr(smmu, cbndx, dev);
 
 	return 0;
 }
