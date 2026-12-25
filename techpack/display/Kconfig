@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-2.0-only
+
+config QTI_DISPLAY_BLAIR
+	bool "Qualcomm SDE/DSI display driver (techpack/display) for blair"
+	depends on DRM && ARCH_QCOM && !DRM_MSM
+	select DRM_CLIENT
+	select DRM_KMS_HELPER
+	select DRM_DISPLAY_HELPER
+	select DRM_DISPLAY_DSC_HELPER
+	select DRM_MIPI_DSI
+	select SYNC_FILE
+	help
+	  Build the Qualcomm display-drivers techpack (msm_drm: SDE, DSI,
+	  DSI PLL) into the kernel with the blair feature set from
+	  config/gki_blairdisp.conf.  The driver keeps the
+	  msm_drm name, so msm_drm.dsi_display0= from the bootloader applies.
