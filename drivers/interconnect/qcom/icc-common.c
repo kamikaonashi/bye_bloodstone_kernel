@@ -18,6 +18,8 @@ struct icc_node_data *qcom_icc_xlate_extended(const struct of_phandle_args *spec
 	node = of_icc_xlate_onecell(spec, data);
 	if (IS_ERR(node))
 		return ERR_CAST(node);
+	if (!node)
+		return ERR_PTR(-EINVAL);
 
 	ndata = kzalloc_obj(*ndata);
 	if (!ndata)

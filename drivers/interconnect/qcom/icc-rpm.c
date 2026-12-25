@@ -570,6 +570,8 @@ int qnoc_probe(struct platform_device *pdev)
 	qp->keep_alive = desc->keep_alive;
 	qp->type = desc->type;
 	qp->qos_offset = desc->qos_offset;
+	qp->ab_coeff = desc->ab_coeff;
+	qp->ib_coeff = desc->ib_coeff;
 
 	if (desc->regmap_cfg) {
 		struct resource *res;
@@ -622,6 +624,10 @@ regmap_done:
 
 	for (i = 0; i < num_nodes; i++) {
 		size_t j;
+
+		/* Sparse node arrays indexed by global node ids */
+		if (!qnodes[i])
+			continue;
 
 		if (!qnodes[i]->ab_coeff)
 			qnodes[i]->ab_coeff = qp->ab_coeff;

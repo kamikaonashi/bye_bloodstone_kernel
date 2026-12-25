@@ -23,6 +23,13 @@ struct icc_rpm_smd_req {
 	__le64 value;
 };
 
+/* Bandwidth in bytes/s as a 64-bit value: a u32 wraps above 4.29 GB/s. */
+struct icc_rpm_smd_req64 {
+	__le32 key;
+	__le32 nbytes;
+	__le64 value;
+} __packed;
+
 bool qcom_icc_rpm_smd_available(void)
 {
 	return !!icc_smd_rpm;
@@ -31,7 +38,7 @@ EXPORT_SYMBOL_GPL(qcom_icc_rpm_smd_available);
 
 int qcom_icc_rpm_smd_send(int ctx, int rsc_type, int id, u64 val)
 {
-	struct icc_rpm_smd_req req = {
+	struct icc_rpm_smd_req64 req = {
 		.key = cpu_to_le32(RPM_KEY_BW),
 		.nbytes = cpu_to_le32(sizeof(u64)),
 		.value = cpu_to_le64(val),

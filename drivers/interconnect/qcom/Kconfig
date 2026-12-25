@@ -191,6 +191,15 @@ config INTERCONNECT_QCOM_QCM2290
 	  This is a driver for the Qualcomm Network-on-Chip on qcm2290-based
 	  platforms.
 
+config INTERCONNECT_QCOM_SM6375
+	tristate "Qualcomm SM6375 (blair) interconnect driver"
+	depends on INTERCONNECT_QCOM
+	depends on QCOM_SMD_RPM || MSM_RPM_SMD
+	select INTERCONNECT_QCOM_SMD_RPM
+	help
+	  This is a driver for the Qualcomm Network-on-Chip on sm6375-based
+	  platforms (vendor "blair" DT bindings).
+
 config INTERCONNECT_QCOM_QCS404
 	tristate "Qualcomm QCS404 interconnect driver"
 	depends on INTERCONNECT_QCOM
