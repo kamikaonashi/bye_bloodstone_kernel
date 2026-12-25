@@ -15,6 +15,26 @@ menuconfig QCOM_SOC
 
 if QCOM_SOC
 
+config SPS
+	tristate "Qualcomm Smart Peripheral Switch (SPS)"
+	depends on ARCH_QCOM || COMPILE_TEST
+	depends on OF
+	select GENERIC_ALLOCATOR
+	help
+	  Vendor BAM pipe API used by qcedev. Builds sps_drv.ko.
+
+config SPS_SUPPORT_BAMDMA
+	bool "SPS supports BAM DMA"
+	depends on SPS
+	help
+	  Support memory-to-memory BAM-DMA engines.
+
+config SPS_SUPPORT_NDP_BAM
+	bool "SPS supports No-Data-Path BAM"
+	depends on SPS
+	help
+	  Support peripherals which transfer data directly over the fabric.
+
 config QCOM_AOSS_QMP
 	tristate "Qualcomm AOSS Driver"
 	depends on MAILBOX
@@ -287,6 +307,49 @@ config QCOM_PBS
 	  trigger event through PBS RAM on Qualcomm Technologies, Inc. PMICs.
 	  This module provides the APIs to the client drivers that wants to send the
 	  PBS trigger event to the PBS RAM.
+
+config QCOM_MEM_BUF_DEV
+	bool "Qualcomm memory buffer sharing core"
+	depends on DMABUF_HEAPS
+
+config QCOM_SECURE_BUFFER
+	bool "Qualcomm secure buffer (hyp assign) helpers"
+	depends on QCOM_SCM
+
+config QCOM_PANEL_EVENT_NOTIFIER
+	bool "Qualcomm panel event notifier"
+	help
+	  Panel on/off/blank events from the display driver to clients (touch).
+
+config QTI_CRYPTO_COMMON
+	bool "QTI inline crypto common"
+	depends on QCOM_SCM
+
+config QTI_HW_KEY_MANAGER_V1
+	bool "QTI Hardware Key Manager v1"
+	depends on QTI_CRYPTO_COMMON
+
+config QCOM_QFPROM_SYS
+	tristate "Qualcomm Technologies, Inc. QFPROM_SYS driver"
+	depends on NVMEM_QCOM_QFPROM
+	help
+	  Exports the QFPROM nvmem cells listed in a qcom,qfprom-sys node as
+	  sysfs files (the display HAL reads feat_conf8/9 for the panel fps
+	  SKU limits).  Ported from the moonstone 6.1 tree.
+
+config QCOM_CDSP_LOADER
+	tristate "QTI CDSP loader"
+	depends on REMOTEPROC
+	help
+	  /sys/kernel/boot_cdsp/boot: vendor init boots the CDSP through it
+	  once /vendor (firmware) is mounted.  From the 6.1 tree.
+
+config QCOM_RUN_QUEUE_STATS
+	tristate "QTI run queue stats (rq-stats/def_timer_ms) for msm_irqbalance"
+	depends on ANDROID_VENDOR_HOOKS
+	help
+	  Exports /sys/devices/system/cpu/cpu0/rq-stats/def_timer_ms, which the
+	  vendor msm_irqbalance daemon polls for its deferred timer.
 
 endif
 

@@ -12,6 +12,7 @@
 #include <linux/slab.h>
 #include <linux/soc/qcom/smem.h>
 #include <linux/soc/qcom/socinfo.h>
+#include <soc/qcom/socinfo.h>
 #include <linux/string.h>
 #include <linux/stringify.h>
 #include <linux/sys_soc.h>
@@ -895,6 +896,219 @@ static void socinfo_debugfs_init(struct qcom_socinfo *qcom_socinfo,
 static void socinfo_debugfs_exit(struct qcom_socinfo *qcom_socinfo) {  }
 #endif /* CONFIG_DEBUG_FS */
 
+/* The vendor socinfo getters */
+static struct socinfo *socinfo_smem;
+static size_t socinfo_smem_size;
+
+#define SOCINFO_HAS(field) \
+	(socinfo_smem && offsetofend(struct socinfo, field) <= socinfo_smem_size)
+
+uint32_t socinfo_get_id(void)
+{
+	return SOCINFO_HAS(id) ? le32_to_cpu(socinfo_smem->id) : 0;
+}
+EXPORT_SYMBOL(socinfo_get_id);
+
+const char *socinfo_get_id_string(void)
+{
+	const char *name = socinfo_machine(NULL, socinfo_get_id());
+
+	return name ? name : "N/A";
+}
+EXPORT_SYMBOL(socinfo_get_id_string);
+
+uint32_t socinfo_get_serial_number(void)
+{
+	return SOCINFO_HAS(serial_num) ? le32_to_cpu(socinfo_smem->serial_num) : 0;
+}
+EXPORT_SYMBOL(socinfo_get_serial_number);
+
+int socinfo_get_feature_code(void)
+{
+	return SOCINFO_HAS(feature_code) ?
+		le32_to_cpu(socinfo_smem->feature_code) : -EINVAL;
+}
+EXPORT_SYMBOL(socinfo_get_feature_code);
+
+int socinfo_get_pcode(void)
+{
+	return SOCINFO_HAS(pcode) ? le32_to_cpu(socinfo_smem->pcode) : -EINVAL;
+}
+EXPORT_SYMBOL(socinfo_get_pcode);
+
+/* GPU part-name map (socinfo v0.16 partinfo): not provided on blair */
+const char *socinfo_get_partinfo_part_name(unsigned int part_id)
+{
+	return NULL;
+}
+EXPORT_SYMBOL(socinfo_get_partinfo_part_name);
+
+uint32_t socinfo_get_partinfo_chip_id(unsigned int part_id)
+{
+	return 0;
+}
+EXPORT_SYMBOL(socinfo_get_partinfo_chip_id);
+
+uint32_t socinfo_get_partinfo_vulkan_id(unsigned int part_id)
+{
+	return 0;
+}
+EXPORT_SYMBOL(socinfo_get_partinfo_vulkan_id);
+
+/* u32 at @offset in the SMEM item, bounds-checked */
+static int socinfo_array_u32(u32 offset, u32 idx, u32 *val)
+{
+	size_t at = (size_t)offset + idx * sizeof(u32);
+
+	if (!socinfo_smem || !offset || at + sizeof(u32) > socinfo_smem_size)
+		return -EINVAL;
+	*val = get_unaligned_le32((u8 *)socinfo_smem + at);
+	return 0;
+}
+
+uint32_t socinfo_get_cluster_info(enum subset_cluster_type cluster)
+{
+	u32 val;
+
+	if (cluster >= NUM_CLUSTERS_MAX || !SOCINFO_HAS(ncluster_array_offset) ||
+	    cluster >= le32_to_cpu(socinfo_smem->num_clusters) ||
+	    socinfo_array_u32(le32_to_cpu(socinfo_smem->ncluster_array_offset),
+			      cluster, &val))
+		return -EINVAL;
+	return val;
+}
+EXPORT_SYMBOL(socinfo_get_cluster_info);
+
+static u32 socinfo_num_subset_parts(void)
+{
+	return SOCINFO_HAS(nsubset_parts_array_offset) ?
+		le32_to_cpu(socinfo_smem->num_subset_parts) : 0;
+}
+
+bool socinfo_get_part_info(enum subset_part_type part)
+{
+	u32 val;
+
+	if (part <= PART_UNKNOWN || part >= NUM_PARTS_MAX ||
+	    part >= socinfo_num_subset_parts())
+		return false;
+	/* vendor semantics: bit set = part disabled (subset SKU) */
+	if (socinfo_array_u32(le32_to_cpu(socinfo_smem->nsubset_parts_array_offset),
+			      part, &val))
+		return false;
+	return !!val;
+}
+EXPORT_SYMBOL(socinfo_get_part_info);
+
+/* one instance per part: the firmware has no count field yet (as 6.1) */
+int socinfo_get_part_count(enum subset_part_type part)
+{
+	/* built-in callers (camera CPAS) can run before socinfo has probed */
+	if (!socinfo_smem)
+		return -EPROBE_DEFER;
+	if (part <= PART_UNKNOWN || part >= NUM_PARTS_MAX ||
+	    part >= socinfo_num_subset_parts())
+		return -EINVAL;
+	return 1;
+}
+EXPORT_SYMBOL(socinfo_get_part_count);
+
+int socinfo_get_subpart_info(enum subset_part_type part, u32 *part_info,
+			     u32 num_parts)
+{
+	int count = socinfo_get_part_count(part);
+	u32 i;
+
+	if (count == -EPROBE_DEFER)
+		return count;
+	if (!part_info || count <= 0)
+		return -EINVAL;
+	for (i = 0; i < min_t(u32, num_parts, count); i++)
+		if (socinfo_array_u32(le32_to_cpu(socinfo_smem->nsubset_parts_array_offset),
+				      part + i, &part_info[i]))
+			return -EINVAL;
+	return 0;
+}
+EXPORT_SYMBOL(socinfo_get_subpart_info);
+
+/* The vendor /sys/devices/soc0 attributes userspace still reads */
+static const char * const ms_hw_platform[] = {
+	[0] = "Unknown", [1] = "Surf", [2] = "FFA", [3] = "Fluid",
+	[4] = "SVLTE_FFA", [5] = "SLVTE_SURF", [7] = "MDM_MTP_NO_DISPLAY",
+	[8] = "MTP", [9] = "Liquid", [10] = "Dragon", [11] = "QRD",
+	[13] = "HRD", [14] = "DTV", [21] = "RCM", [23] = "STP", [24] = "SBC",
+	[25] = "ADP", [31] = "HDK", [33] = "ATP", [34] = "IDP",
+};
+#define MS_HW_PLATFORM_QRD	11
+
+static const char * const ms_qrd_subtype[] = {
+	[0] = "QRD", [1] = "SKUAA", [2] = "SKUF", [3] = "SKUAB", [5] = "SKUG",
+};
+static const char * const ms_subtype[] = {
+	[0] = "Unknown", [1] = "charm", [2] = "strange", [3] = "strange_2a",
+};
+
+static u32 ms_hw_plat(void)
+{
+	return SOCINFO_HAS(hw_plat) ? le32_to_cpu(socinfo_smem->hw_plat) : 0;
+}
+
+static u32 ms_hw_plat_subtype(void)
+{
+	return SOCINFO_HAS(hw_plat_subtype) ?
+		le32_to_cpu(socinfo_smem->hw_plat_subtype) : 0;
+}
+
+static ssize_t hw_platform_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	u32 t = ms_hw_plat();
+	const char *n = t < ARRAY_SIZE(ms_hw_platform) ? ms_hw_platform[t] : NULL;
+
+	return sysfs_emit(buf, "%-.32s\n", n ? n : "Unknown");
+}
+static DEVICE_ATTR_RO(hw_platform);
+
+static ssize_t platform_version_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", SOCINFO_HAS(plat_ver) ?
+			  le32_to_cpu(socinfo_smem->plat_ver) : 0);
+}
+static DEVICE_ATTR_RO(platform_version);
+
+static ssize_t platform_subtype_id_show(struct device *dev,
+					struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%u\n", ms_hw_plat_subtype());
+}
+static DEVICE_ATTR_RO(platform_subtype_id);
+
+static ssize_t platform_subtype_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	u32 st = ms_hw_plat_subtype();
+	const char *n;
+
+	if (ms_hw_plat() == MS_HW_PLATFORM_QRD)
+		n = st < ARRAY_SIZE(ms_qrd_subtype) ? ms_qrd_subtype[st] : NULL;
+	else
+		n = st < ARRAY_SIZE(ms_subtype) ? ms_subtype[st] : NULL;
+	return sysfs_emit(buf, "%-.32s\n", n ? n : "INVALID");
+}
+static DEVICE_ATTR_RO(platform_subtype);
+
+static struct attribute *ms_soc_attrs[] = {
+	&dev_attr_hw_platform.attr,
+	&dev_attr_platform_version.attr,
+	&dev_attr_platform_subtype.attr,
+	&dev_attr_platform_subtype_id.attr,
+	NULL
+};
+static const struct attribute_group ms_soc_attr_group = {
+	.attrs = ms_soc_attrs,
+};
+
 static int qcom_socinfo_probe(struct platform_device *pdev)
 {
 	struct qcom_socinfo *qs;
@@ -907,6 +1121,9 @@ static int qcom_socinfo_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "Couldn't find socinfo\n");
 		return PTR_ERR(info);
 	}
+
+	socinfo_smem = info;
+	socinfo_smem_size = item_size;
 
 	qs = devm_kzalloc_obj(&pdev->dev, *qs);
 	if (!qs)
@@ -931,6 +1148,7 @@ static int qcom_socinfo_probe(struct platform_device *pdev)
 			return -ENOMEM;
 	}
 
+	qs->attr.custom_attr_group = &ms_soc_attr_group;
 	qs->soc_dev = soc_device_register(&qs->attr);
 	if (IS_ERR(qs->soc_dev))
 		return PTR_ERR(qs->soc_dev);
