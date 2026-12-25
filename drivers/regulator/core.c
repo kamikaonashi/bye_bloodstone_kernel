@@ -4535,6 +4535,29 @@ int regulator_set_voltage(struct regulator *regulator, int min_uV, int max_uV)
 }
 EXPORT_SYMBOL_GPL(regulator_set_voltage);
 
+/**
+ * regulator_set_supply_voltage_locked - vote a voltage on a regulator's supply
+ * from inside its own ops
+ * @rdev: regulator whose ops are running; regulator_lock_dependent() already
+ *        holds it and its whole supply chain
+ * @min_uV: minimum voltage
+ * @max_uV: maximum voltage
+ *
+ * Calling regulator_set_voltage(rdev->supply) from an op takes
+ * regulator_list_mutex while the chain is held, which is an ABBA deadlock
+ * against any other task inside regulator_lock_dependent().
+ */
+int regulator_set_supply_voltage_locked(struct regulator_dev *rdev,
+					int min_uV, int max_uV)
+{
+	if (!rdev->supply)
+		return -EINVAL;
+	WARN_ON_ONCE(rdev->supply->rdev->mutex_owner != current);
+	return regulator_set_voltage_unlocked(rdev->supply, min_uV, max_uV,
+					      PM_SUSPEND_ON);
+}
+EXPORT_SYMBOL_GPL(regulator_set_supply_voltage_locked);
+
 static inline int regulator_suspend_toggle(struct regulator_dev *rdev,
 					   suspend_state_t state, bool en)
 {

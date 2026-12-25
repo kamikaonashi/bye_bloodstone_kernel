@@ -1,4 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
+config REGULATOR_RPM_SMD
+	bool "Qualcomm vendor RPM-SMD voltage-level regulators"
+	depends on REGULATOR && MSM_RPM_SMD
+
+config REGULATOR_PROXY_CONSUMER
+	bool "Qualcomm regulator boot proxy votes"
+	depends on REGULATOR_RPM_SMD
+
 menuconfig REGULATOR
 	bool "Voltage and Current Regulator Support"
 	select LINEAR_RANGES
@@ -1915,5 +1923,12 @@ config REGULATOR_QCOM_LABIBB
 	  based PMIC implementations. LAB can be used as positive
 	  boost regulator and IBB can be used as a negative boost regulator
 	  for LCD display panel.
+
+config REGULATOR_MOONSTONE_GENPD
+	bool "power domain exposed as a regulator"
+	depends on PM && OF
+	help
+	  Lets vendor drivers that use the vendor GDSC regulator API (KGSL)
+	  run on GDSCs provided as genpd by upstream clock controllers.
 
 endif
