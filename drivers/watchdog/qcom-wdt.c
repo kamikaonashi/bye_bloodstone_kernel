@@ -348,7 +348,8 @@ static int qcom_wdt_probe(struct platform_device *pdev)
 	 * might use different ones and set running bit
 	 * to inform the WDT subsystem to ping the WDT
 	 */
-	if (qcom_wdt_is_running(&wdt->wdd)) {
+	if (qcom_wdt_is_running(&wdt->wdd) ||
+	    IS_ENABLED(CONFIG_QCOM_WDT_START_AT_BOOT)) {
 		qcom_wdt_start(&wdt->wdd);
 		set_bit(WDOG_HW_RUNNING, &wdt->wdd.status);
 	}
@@ -365,7 +366,7 @@ static int __maybe_unused qcom_wdt_suspend(struct device *dev)
 {
 	struct qcom_wdt *wdt = dev_get_drvdata(dev);
 
-	if (watchdog_active(&wdt->wdd))
+	if (watchdog_active(&wdt->wdd) || watchdog_hw_running(&wdt->wdd))
 		qcom_wdt_stop(&wdt->wdd);
 
 	return 0;
@@ -375,7 +376,7 @@ static int __maybe_unused qcom_wdt_resume(struct device *dev)
 {
 	struct qcom_wdt *wdt = dev_get_drvdata(dev);
 
-	if (watchdog_active(&wdt->wdd))
+	if (watchdog_active(&wdt->wdd) || watchdog_hw_running(&wdt->wdd))
 		qcom_wdt_start(&wdt->wdd);
 
 	return 0;

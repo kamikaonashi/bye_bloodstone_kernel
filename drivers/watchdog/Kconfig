@@ -933,6 +933,15 @@ config QCOM_WDT
 	  To compile this driver as a module, choose M here: the
 	  module will be called qcom_wdt.
 
+config QCOM_WDT_START_AT_BOOT
+	bool "Arm the QCOM watchdog at probe"
+	depends on QCOM_WDT
+	help
+	  Start the watchdog at probe even when the bootloader left it
+	  disabled.  The watchdog core pings it until userspace opens
+	  /dev/watchdog, so a hard kernel lockup resets the SoC instead of
+	  hanging it.
+
 config MESON_GXBB_WATCHDOG
 	tristate "Amlogic Meson GXBB SoCs watchdog support"
 	depends on ARCH_MESON || COMPILE_TEST
