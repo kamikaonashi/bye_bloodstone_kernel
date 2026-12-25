@@ -1,0 +1,53 @@
+config QTI_CAMERA_BLAIR
+	tristate "Moonstone vendor camera (Xiaomi CamX ABI)"
+	depends on ARM64 && VIDEO_DEV && IOMMU_SUPPORT
+	select MEDIA_CONTROLLER
+	select VIDEO_V4L2_SUBDEV_API
+	select SPECTRA_ISP
+	select SPECTRA_TFE
+	select SPECTRA_OPE
+	select SPECTRA_SENSOR
+	help
+	  Built-in shipping blair camera stack, nonsecure camera only.
+
+config MSM_MMRM
+	bool "Qualcomm multimedia resource manager"
+	depends on ARCH_QCOM
+	help
+	  Vendor multimedia clock admission API. Blair has no managed clock
+	  clients; the driver remains dormant without a matching DT node.
+
+config QCOM_DMABUF_HEAPS_SYSTEM_UNCACHED
+	bool "Qualcomm uncached system heap for camera commands"
+	depends on QCOM_DMABUF_HEAPS_SYSTEM
+
+config SPECTRA_ISP
+	bool "enable camera ISP modele"
+	help
+	  This is enabling camera ISP module.
+	  IFE camera driver file be included.
+	  This will enable camera ISP driver to handle IFE driver.
+	  Core camera driver to handle VFE HW.
+
+config SPECTRA_TFE
+	bool "enable camera tfe modele"
+	help
+	  This is enabling camera tfe module.
+	  tfe module files will be included to enable tfe based driver,
+	  files.
+
+config SPECTRA_OPE
+	bool "enable camera OPE modele"
+	help
+	  This is enabling camera OPE module.
+	  Camera OPE driver file be included.
+	  This will enable camera OPE driver to interact with,
+	  other modules.
+
+config SPECTRA_SENSOR
+	bool "enable camera sensor modele"
+	help
+	  This is enabling camera sensor module.
+	  sensor module files will be included to enable the driver.
+	  eeprom, flash, csiphy all other module will be included
+	  to make the sensor functional.
