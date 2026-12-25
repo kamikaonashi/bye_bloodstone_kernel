@@ -17,6 +17,7 @@
 #include <linux/uuid.h>
 
 #include <linux/usb/composite.h>
+#include <linux/usb/android_accessory.h>
 #include <linux/usb/otg.h>
 #include <linux/usb/webusb.h>
 #include <linux/unaligned.h>
@@ -2220,6 +2221,12 @@ unknown:
 		}
 		f = NULL;
 
+		/* Accessory requests come in before the function is bound */
+		if (android_acc_req_match_composite(cdev, ctrl)) {
+			value = android_acc_setup_composite(cdev, ctrl);
+			goto done;
+		}
+
 		switch (ctrl->bRequestType & USB_RECIP_MASK) {
 		case USB_RECIP_INTERFACE:
 			if (!cdev->config || intf >= MAX_CONFIG_INTERFACES)
@@ -2294,6 +2301,9 @@ static void __composite_disconnect(struct usb_gadget *gadget)
 {
 	struct usb_composite_dev	*cdev = get_gadget_data(gadget);
 	unsigned long			flags;
+
+	/* Android: the accessory function may be active without a config */
+	android_acc_disconnect();
 
 	android_set_disconnected(&cdev->android_opts);
 
