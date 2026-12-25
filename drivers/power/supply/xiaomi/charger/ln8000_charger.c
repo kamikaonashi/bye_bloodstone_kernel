@@ -1738,6 +1738,9 @@ static void ln8000_shutdown(struct i2c_client *client)
 {
 	struct ln8000_info *info = i2c_get_clientdata(client);
 
+	/* the bus is suspended after this, the handler must not run any more */
+	if (client->irq)
+		disable_irq(client->irq);
 	ln8000_change_opmode(info, LN8000_OPMODE_STANDBY);
 	pr_debug("ln8000 shutdown success\n");
 }
