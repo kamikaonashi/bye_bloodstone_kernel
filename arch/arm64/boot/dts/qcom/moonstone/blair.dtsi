@@ -518,47 +518,39 @@
 
 		CPU_PD0: cpu-pd0 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD1: cpu-pd1 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD2: cpu-pd2 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD3: cpu-pd3 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD4: cpu-pd4 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD5: cpu-pd5 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD6: cpu-pd6 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
 		CPU_PD7: cpu-pd7 {
 			#power-domain-cells = <0>;
-			power-domains = <&CLUSTER_PD>;
 		};
 
+		/* No cluster power down, it resets the phone on battery */
 		CLUSTER_PD: cluster-pd {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&CLUSTER_PWR_DN>;
 		};
 	};
 
