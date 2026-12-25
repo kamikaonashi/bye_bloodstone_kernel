@@ -13,6 +13,7 @@
 #define DEBUG		/* Enable initcall_debug */
 
 #include <linux/types.h>
+#include <linux/kami_bc.h>
 #include <linux/export.h>
 #include <linux/extable.h>
 #include <linux/module.h>
@@ -1078,6 +1079,7 @@ void start_kernel(void)
 	pr_notice("%s", linux_banner);
 	setup_arch(&command_line);
 	mm_core_init_early();
+	kami_bc(5);
 	/* Static keys and static calls are needed by LSMs */
 	jump_label_init();
 	static_call_init();
@@ -1117,6 +1119,7 @@ void start_kernel(void)
 	sort_main_extable();
 	trap_init();
 	mm_core_init();
+	kami_bc(6);
 	maple_tree_init();
 	poking_init();
 	ftrace_init();
@@ -1171,6 +1174,7 @@ void start_kernel(void)
 	vdso_setup_data_pages();
 	timekeeping_init();
 	time_init();
+	kami_bc(7);
 
 	/* This must be after timekeeping is initialized */
 	random_init();
@@ -1257,6 +1261,7 @@ void start_kernel(void)
 	kcsan_init();
 
 	/* Do the rest non-__init'ed, we're now alive */
+	kami_bc(8);
 	rest_init();
 
 	/*
@@ -1428,6 +1433,9 @@ int __init_or_module do_one_initcall(initcall_t fn)
 	if (initcall_blacklisted(fn))
 		return -EPERM;
 
+	/* progress bar on the splash */
+	if (IS_ENABLED(CONFIG_KAMI_BREADCRUMBS) && initcall_debug)
+		pr_info("kbc: calling %pS\n", fn);
 	do_trace_initcall_start(fn);
 	ret = fn();
 	do_trace_initcall_finish(fn, ret);
@@ -1633,6 +1641,7 @@ static int __ref kernel_init(void *unused)
 	wait_for_completion(&kthreadd_done);
 
 	kernel_init_freeable();
+	kami_bc(9);
 	/* need to finish all async __init code before freeing the memory */
 	async_synchronize_full();
 

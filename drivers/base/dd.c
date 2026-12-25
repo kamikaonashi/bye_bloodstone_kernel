@@ -623,6 +623,9 @@ static int call_driver_probe(struct device *dev, const struct device_driver *drv
 {
 	int ret = 0;
 
+	/* progress bar on the splash */
+	if (IS_ENABLED(CONFIG_KAMI_BREADCRUMBS) && initcall_debug)
+		pr_info("kbc: probing %s (%s)\n", dev_name(dev), drv->name);
 	if (dev->bus->probe)
 		ret = dev->bus->probe(dev);
 	else if (drv->probe)

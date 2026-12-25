@@ -5,7 +5,8 @@
 
 menuconfig LOGO
 	bool "Bootup logo"
-	depends on FB_CORE || SGI_NEWPORT_CONSOLE
+	# KAMI_BREADCRUMBS draws the boot penguins into the splash
+	depends on FB_CORE || SGI_NEWPORT_CONSOLE || KAMI_BREADCRUMBS
 	help
 	  Enable and select frame buffer bootup logos.
 	  Monochrome logos will also be used by the DRM panic handler, if

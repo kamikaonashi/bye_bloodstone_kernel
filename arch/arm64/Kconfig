@@ -1,4 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
+config KAMI_BREADCRUMBS
+	bool "Penguins and boot log on the moonstone splash screen"
+	depends on ARM64
+	help
+	  Shows the boot penguins on the splash screen.  With kamifb=N on the
+	  command line the boot log is drawn there too, with kamibars a
+	  progress bar.
+
 config ARM64
 	def_bool y
 	select ACPI_APMT if ACPI

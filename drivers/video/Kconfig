@@ -44,6 +44,10 @@ source "drivers/gpu/nova-core/Kconfig"
 
 source "drivers/gpu/drm/Kconfig"
 
+source "techpack/display/Kconfig"
+
+source "drivers/gpu/msm/Kconfig"
+
 menu "Frame buffer Devices"
 source "drivers/video/fbdev/Kconfig"
 endmenu
@@ -85,7 +89,7 @@ if VT
 	source "drivers/video/console/Kconfig"
 endif
 
-if FB_CORE || SGI_NEWPORT_CONSOLE
+if FB_CORE || SGI_NEWPORT_CONSOLE || KAMI_BREADCRUMBS
 	source "drivers/video/logo/Kconfig"
 
 endif

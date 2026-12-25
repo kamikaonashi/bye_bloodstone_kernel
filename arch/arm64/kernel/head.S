@@ -85,6 +85,16 @@
 SYM_CODE_START(primary_entry)
 	bl	record_mmu_state
 	bl	preserve_boot_args
+#ifdef CONFIG_KAMI_BREADCRUMBS
+	/* The kernel got control */
+	mov_q	x0, 0x85200000 + 48 * 4320
+	mov_q	x1, (32 * 4320) / 8
+	mov	x2, #-1
+1:	str	x2, [x0], #8
+	subs	x1, x1, #1
+	b.ne	1b
+	dsb	sy
+#endif
 
 	adrp	x1, early_init_stack
 	mov	sp, x1

@@ -8,6 +8,7 @@
 
 #include <linux/acpi.h>
 #include <linux/arm-rsi-cmds.h>
+#include <linux/kami_bc.h>
 #include <linux/export.h>
 #include <linux/kernel.h>
 #include <linux/stddef.h>
@@ -323,8 +324,10 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 
 	early_fixmap_init();
 	early_ioremap_init();
+	kami_bc(2);
 
 	setup_machine_fdt(__fdt_pointer);
+	kami_bc(3);
 
 	/*
 	 * Initialise the static keys early as they may be enabled by the
@@ -368,6 +371,8 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
 	arm64_memblock_init();
 
 	paging_init();
+	kami_bc(4);
+	kami_fbcon_early();
 
 	acpi_table_upgrade();
 

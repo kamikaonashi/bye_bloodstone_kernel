@@ -90,3 +90,4 @@ endif
 
 # for cleaning
 subdir- += vdso vdso32
+obj-$(CONFIG_KAMI_BREADCRUMBS)		+= kami_bc.o
