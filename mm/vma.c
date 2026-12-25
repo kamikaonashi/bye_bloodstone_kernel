@@ -2948,8 +2948,13 @@ int mmap_hook_validate(unsigned long orig_start, unsigned long orig_end,
 	const unsigned long start = vma->vm_start;
 	const unsigned long end = vma->vm_end;
 	const vma_flags_t *flags = &vma->flags;
+	vma_flags_t allowed_flags = *orig_flags;
 
-	return mmap_validate(orig_start, orig_end, start, end, orig_flags,
+	if (vma->vm_file && shmem_file(vma->vm_file) &&
+	    !vma_flags_test(flags, VMA_MAYWRITE_BIT))
+		vma_flags_clear(&allowed_flags, VMA_MAYWRITE_BIT);
+
+	return mmap_validate(orig_start, orig_end, start, end, &allowed_flags,
 			     flags);
 }
 
