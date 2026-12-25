@@ -4,6 +4,7 @@
  * Copyright (c) 2017-2021, The Linux Foundation. All rights reserved.
  */
 
+#include <drm/drm_atomic_state_helper.h>
 #include <drm/drm_atomic_helper.h>
 #include <drm/drm_atomic.h>
 #include <drm/drm_crtc.h>
@@ -308,6 +309,9 @@ end:
 }
 
 static const struct drm_bridge_funcs dp_bridge_ops = {
+	.atomic_create_state = drm_atomic_helper_bridge_create_state,
+	.atomic_duplicate_state = drm_atomic_helper_bridge_duplicate_state,
+	.atomic_destroy_state = drm_atomic_helper_bridge_destroy_state,
 	.attach       = dp_bridge_attach,
 	.mode_fixup   = dp_bridge_mode_fixup,
 	.atomic_pre_enable = dp_bridge_pre_enable,
