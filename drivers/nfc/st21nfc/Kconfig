@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config NFC_ST21NFC
+	tristate "ST Microelectronics ST21NFC/ST54 NFC Controller Driver"
+	depends on I2C
+	help
+	  ST Microelectronics ST21NFC Near Field Communication controller support.
+
+	  This driver registers a /dev/st21nfc misc device with the ST21NFC
+	  ioctl interface that the vendor NFC HAL uses; it does not use the
+	  kernel NFC/NCI stack.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called st21nfc.
