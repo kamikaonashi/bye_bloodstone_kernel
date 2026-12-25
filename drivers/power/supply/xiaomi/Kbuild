@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Xiaomi moonstone (SM6375 "blair") charging / battery / Type-C PD stack.
+
+# Shared vendor headers (quiet_logs.h, xm_power_supply_ext.h, misc/*).
+ccflags-y += -I$(src)/include
+ccflags-y += -I$(src)/charger/include
+ccflags-y += -I$(src)/fastchg/include
+ccflags-y += -I$(src)/hqsysfs/include
+ccflags-y += -I$(src)/tcpc
+ccflags-y += -I$(src)/tcpc/inc
+
+# Bring-up: keep the driver logs (matches 6.1 -DXM_CHARGER_VERBOSE).
+ccflags-y += -DXM_CHARGER_VERBOSE
+# moonstone 5.4 had CONFIG_HQ_QGKI=y -> CONFIG_BUILD_QGKI active.
+ccflags-y += -DCONFIG_BUILD_QGKI=1
+
+# Richtek TCPC / PD feature config (identical to the 5.4 moonstone build).
+ccflags-y += -DCONFIG_TCPC_CLASS=1
+ccflags-y += -DCONFIG_USB_POWER_DELIVERY=1
+ccflags-y += -DCONFIG_DUAL_ROLE_USB_INTF=1
+ccflags-y += -DCONFIG_RT_REGMAP=1
+# Verbatim Richtek 5.4 port: many benign warnings (intentional state-machine
+# fall-throughs). Keep them as warnings, never errors, and silence the
+# deliberate fall-throughs and file-local (but non-static) vendor helpers.
+ccflags-y += -Wno-error
+ccflags-y += -Wno-implicit-fallthrough
+# The vendor sources leave many helpers non-static without header prototypes
+# (they were exported in the 6.1 module build). Silence the resulting
+# -Wmissing-prototypes noise; the functions are all file-local in practice.
+ccflags-y += -Wno-missing-prototypes
+
+# --- fastchg ----------------------------------------------------------------
+obj-$(CONFIG_XIAOMI_FASTCHG) += xm_fastchg.o
+xm_fastchg-y := fastchg/xm_fastchg.o
+
+# --- hqsysfs ----------------------------------------------------------------
+obj-$(CONFIG_XIAOMI_HQSYSFS) += xm_hqsysfs.o
+xm_hqsysfs-y := hqsysfs/xm_hqsysfs.o
+
+# --- discrete charger drivers ------------------------------------------------
+obj-$(CONFIG_XIAOMI_CHARGER) += xm_bq25890_charger.o
+xm_bq25890_charger-y := charger/bq25890_charger.o
+
+obj-$(CONFIG_XIAOMI_CHARGER) += xm_sc8551_charger.o
+xm_sc8551_charger-y := charger/sc8551_charger.o
+
+obj-$(CONFIG_XIAOMI_CHARGER) += xm_ln8000_charger.o
+xm_ln8000_charger-y := charger/ln8000_charger.o
+
+obj-$(CONFIG_XIAOMI_CHARGER) += xm_sm5602_fg.o
+xm_sm5602_fg-y := charger/sm5602_fg.o
+
+obj-$(CONFIG_XIAOMI_CHARGER) += xm_hq_charger_manager.o
+xm_hq_charger_manager-y := charger/hq_charger_manager.o
+
+# --- battery authentication (1-Wire + Maxim DS28E16/SLG) ----------------------
+obj-$(CONFIG_XIAOMI_BATTERY_SECRETE) += xm_onewire_gpio.o
+xm_onewire_gpio-y := charger/battery_secrete/onewire_gpio.o
+
+obj-$(CONFIG_XIAOMI_BATTERY_SECRETE) += xm_ucl_sha3.o
+xm_ucl_sha3-y := charger/battery_secrete/ucl_sha3.o
+
+obj-$(CONFIG_XIAOMI_BATTERY_SECRETE) += xm_sha384_software.o
+xm_sha384_software-y := charger/battery_secrete/sha384_software.o
+CFLAGS_charger/battery_secrete/sha384_software.o += -Wno-frame-larger-than
+
+obj-$(CONFIG_XIAOMI_BATTERY_SECRETE) += xm_ds28e16.o
+xm_ds28e16-y := charger/battery_secrete/ds28e16.o
+
+obj-$(CONFIG_XIAOMI_BATTERY_SECRETE) += xm_slg.o
+xm_slg-y := charger/battery_secrete/slg.o
+
+# --- 1-Wire subsystem (SLG authentication transport) --------------------------
+obj-$(CONFIG_XIAOMI_W1) += xm_wire.o
+xm_wire-y := w1slg/w1.o w1slg/w1_int.o w1slg/w1_family.o \
+		w1slg/w1_netlink.o w1slg/w1_io.o
+
+obj-$(CONFIG_XIAOMI_W1) += xm_w1_gpio.o
+xm_w1_gpio-y := w1slg/masters/w1-gpio.o
+
+obj-$(CONFIG_XIAOMI_W1) += xm_w1_slg.o
+xm_w1_slg-y := w1slg/slaves/w1_slg.o
+CFLAGS_w1slg/slaves/w1_slg.o += -Wno-frame-larger-than
+
+# --- Richtek RT1711H TCPC + USB-PD stack -------------------------------------
+tcpc_class-objs := tcpc/tcpci_core.o tcpc/tcpci_typec.o tcpc/tcpci_timer.o \
+		tcpc/tcpm.o tcpc/tcpci.o tcpc/pd_dbg_info.o tcpc/tcpci_alert.o \
+		tcpc/rt-regmap.o tcpc/tcpci_dual_role.o \
+		tcpc/tcpci_event.o \
+		tcpc/pd_core.o tcpc/pd_policy_engine.o tcpc/pd_process_evt.o \
+		tcpc/pd_dpm_core.o tcpc/pd_dpm_uvdm.o tcpc/pd_dpm_alt_mode_dp.o \
+		tcpc/pd_dpm_pdo_select.o tcpc/pd_dpm_reaction.o \
+		tcpc/pd_process_evt_snk.o tcpc/pd_process_evt_src.o \
+		tcpc/pd_process_evt_vdm.o tcpc/pd_process_evt_drs.o \
+		tcpc/pd_process_evt_prs.o tcpc/pd_process_evt_vcs.o \
+		tcpc/pd_process_evt_dbg.o tcpc/pd_process_evt_tcp.o \
+		tcpc/pd_process_evt_com.o \
+		tcpc/pd_policy_engine_src.o tcpc/pd_policy_engine_snk.o \
+		tcpc/pd_policy_engine_ufp.o tcpc/pd_policy_engine_vcs.o \
+		tcpc/pd_policy_engine_dfp.o tcpc/pd_policy_engine_dr.o \
+		tcpc/pd_policy_engine_drs.o tcpc/pd_policy_engine_prs.o \
+		tcpc/pd_policy_engine_dbg.o tcpc/pd_policy_engine_com.o \
+		tcpc/pd_dpm_alt_mode_dc.o
+obj-$(CONFIG_XIAOMI_TCPC) += tcpc_class.o
+
+obj-$(CONFIG_XIAOMI_TCPC) += tcpc_rt1711h.o
+tcpc_rt1711h-y := tcpc/tcpc_rt1711h.o
+
+obj-$(CONFIG_XIAOMI_TCPC) += rt_pd_manager.o
+rt_pd_manager-y := tcpc/rt_pd_manager.o
+
+obj-$(CONFIG_XIAOMI_TCPC) += class-dual-role.o
+class-dual-role-y := tcpc/class-dual-role.o
+
+obj-$(CONFIG_XIAOMI_TCPC) += xm_adapter_class.o
+xm_adapter_class-y := tcpc/xm_adapter_class.o
+
+obj-$(CONFIG_XIAOMI_TCPC) += xm_pd_adapter.o
+xm_pd_adapter-y := tcpc/xm_pd_adapter.o
+
+# Southchip PPS / charge-pump policy manager ("qcom,cp_manager").
+obj-$(CONFIG_XIAOMI_TCPC) += pd_policy_manager.o
+pd_policy_manager-y := tcpc/pd_policy_manager.o

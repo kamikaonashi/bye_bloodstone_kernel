@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Xiaomi moonstone (SM6375 "blair") charging / battery / Type-C PD stack.
+#
+# Discrete charger hardware (no PMIC SMB5): TI BQ25890 buck charger, SM5602
+# fuel gauge, LN8000 + SC8551 charge pumps, Richtek RT1711H TCPC/PD, Maxim
+# SLG/DS28E16 battery authentication over a 1-Wire bus.
+
+menuconfig XIAOMI_MOONSTONE_CHARGER
+	bool "Xiaomi moonstone charging / battery / Type-C PD stack"
+	depends on I2C && POWER_SUPPLY && IIO && EXTCON && REGMAP
+	help
+	  Enable the full Xiaomi moonstone battery/charger/USB-C stack: the
+	  BQ25890 charger, SM5602 fuel gauge, LN8000/SC8551 charge pumps, the
+	  charger manager (provides /sys/class/power_supply/battery), the
+	  Richtek RT1711H TCPC + USB-PD policy engine, and the Maxim SLG /
+	  DS28E16 battery-authentication path (1-Wire + software SHA3/HMAC).
+
+	  Has to be built in, Android needs the battery early during boot.
+
+if XIAOMI_MOONSTONE_CHARGER
+
+config XIAOMI_FASTCHG
+	bool "Xiaomi fast-charge toggles"
+	default y
+	help
+	  xm_fastchg: force_fast_charge / fast_chg_get_mode() /
+	  thermal_boost_allowed() shared by the charger manager, charge-pump
+	  policy and TCPC stack.
+
+config XIAOMI_HQSYSFS
+	bool "Xiaomi hqsysfs PCBA config"
+	default y
+	help
+	  xm_hqsysfs: get_huaqin_pcba_config(), exposes the board PCBA id.
+
+config XIAOMI_CHARGER
+	bool "Xiaomi discrete charger drivers (BQ25890/LN8000/SC8551/SM5602 + manager)"
+	default y
+	help
+	  xm_bq25890_charger, xm_ln8000_charger, xm_sc8551_charger,
+	  xm_sm5602_fg and xm_hq_charger_manager. Provides
+	  /sys/class/power_supply/{usb,bq25890_charger,sm5602_bat,...} and the
+	  charger-manager "battery" supply with capacity/temp/current.
+
+config XIAOMI_BATTERY_SECRETE
+	bool "Xiaomi battery authentication (1-Wire + Maxim DS28E16/SLG)"
+	default y
+	help
+	  xm_onewire_gpio, xm_ucl_sha3, xm_sha384_software, xm_ds28e16 and
+	  xm_slg. Provides /sys/class/qcom-battery/odm_battery/* (pd_auth,
+	  verify_digest, real_type, authentic, input_suspend) and the
+	  batt_verify power supply.
+
+config XIAOMI_W1
+	bool "Xiaomi 1-Wire subsystem (SLG authentication transport)"
+	default y
+	help
+	  xm_wire (1-Wire core), xm_w1_gpio (master) and xm_w1_slg (SLG slave,
+	  exports authenticate_battery()). Uses the SLG ECDSA-P256 signatures,
+	  so CRYPTO_ECDSA=y is required.
+
+config XIAOMI_TCPC
+	bool "Xiaomi Richtek RT1711H TCPC + USB-PD stack"
+	default y
+	help
+	  tcpc_class, tcpc_rt1711h, rt_pd_manager, class-dual-role,
+	  xm_adapter_class, xm_pd_adapter and pd_policy_manager. Provides
+	  /sys/class/power_supply/usb_type_c, the dual_role_usb and tcpc
+	  classes and the PD manager extcon consumed by dwc3.
+
+endif # XIAOMI_MOONSTONE_CHARGER
