@@ -1,7 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0
 
 menu "Bluetooth device drivers"
+
+config MSM_BT_POWER
+	tristate "Moonstone Qualcomm Bluetooth power ABI"
+	depends on ARCH_QCOM && RFKILL
 	depends on BT
+
+config BTFM_SLIM
+	tristate "Moonstone WCN3988 BT/FM SLIMbus slave codec"
+	depends on MSM_BT_POWER && SLIMBUS && SND_SOC
+	help
+	  btfmslim_slave ASoC codec on the LPASS SLIMbus (BT SCO / A2DP
+	  offload audio paths, holi SLIMBUS_7/8 links).
 
 config BT_INTEL
 	tristate
