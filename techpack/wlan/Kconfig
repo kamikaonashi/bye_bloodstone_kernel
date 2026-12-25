@@ -1,0 +1,15 @@
+config MOONSTONE_WLAN
+	bool "Moonstone WCN3988 vendor WLAN"
+	depends on ARCH_QCOM && WLAN
+	select CFG80211
+	select QCOM_PDR_HELPERS
+	help
+	  Retain the Qualcomm SNOC driver and Android vendor WLAN ABI.
+
+if MOONSTONE_WLAN
+source "techpack/wlan/platform/icnss2/Kconfig"
+source "techpack/wlan/platform/cnss_utils/Kconfig"
+source "techpack/wlan/platform/cnss_genl/Kconfig"
+config QCA_CLD_WLAN
+	tristate "Qualcomm CLD WLAN"
+endif
