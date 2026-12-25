@@ -1,0 +1,10 @@
+obj-$(CONFIG_RMNET_MEM) += rmnet_mem.o
+
+UBSAN_SANITIZE := n
+
+ccflags-y := $(call cc-option,-Wno-misleading-indentation)
+ccflags-y += -Wno-missing-prototypes
+        rmnet_mem-y := \
+        rmnet_mem_main.o \
+        rmnet_mem_nl.o \
+	rmnet_mem_pool.o

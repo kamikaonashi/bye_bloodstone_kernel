@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0-only
+UBSAN_SANITIZE := n
+subdir-ccflags-y += -Wno-missing-prototypes
+obj-y += core/

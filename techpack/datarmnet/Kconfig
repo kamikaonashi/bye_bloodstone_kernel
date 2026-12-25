@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config QTI_DATARMNET_BLAIR
+	tristate "Qualcomm vendor rmnet core and control channel"
+	depends on QTI_DATAIPA_BLAIR && !RMNET
+	select GRO_CELLS
+	help
+	  Builds rmnet_core and rmnet_ctl for netmgrd. Do not enable the
+	  upstream RMNET driver: it registers the same rtnl link kind.

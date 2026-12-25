@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config RMNET_MEM
+	tristate
+	help
+	  The page pool shared with IPA. Selected independently of the optional
+	  rmnet performance extensions so that ipam always has its dependency.
+
+config QTI_DATARMNET_EXT_BLAIR
+	tristate "Qualcomm rmnet extensions for blair"
+	depends on QTI_DATARMNET_BLAIR && SMP && IPV6
+	help
+	  Builds the vendor rmnet memory pool, offload, perf, perf_tether,
+	  SHS and WLAN modules.
