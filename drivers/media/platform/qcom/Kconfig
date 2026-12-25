@@ -5,3 +5,9 @@ comment "Qualcomm media platform drivers"
 source "drivers/media/platform/qcom/camss/Kconfig"
 source "drivers/media/platform/qcom/iris/Kconfig"
 source "drivers/media/platform/qcom/venus/Kconfig"
+
+config MSM_VIDC_LEGACY
+	tristate "legacy msm_vidc (5.4 HFI)"
+	depends on VIDEO_DEV && ARCH_QCOM
+	select VIDEOBUF2_CORE
+	select V4L2_MEM2MEM_DEV
