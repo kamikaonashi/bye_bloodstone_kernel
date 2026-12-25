@@ -18,8 +18,10 @@
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
+#include <linux/pm_runtime.h>
 #include <linux/slab.h>
 #include <linux/soc/qcom/irq.h>
+#include <soc/qcom/rpm-smd.h>
 #include <linux/spinlock.h>
 
 /*
@@ -311,6 +313,110 @@ static int mpm_pd_power_off(struct generic_pm_domain *genpd)
 	return 0;
 }
 
+/* vMPM handshake from a pre-power-off notifier of the CPU cluster domain */
+static struct qcom_mpm_priv *mpm_cluster_priv;
+
+static int mpm_pd_power_off(struct generic_pm_domain *genpd);
+
+/* Pass the next timer deadline to the MPM */
+#define MPM_TIMER_CNTV_CVAL_LO	0x30
+#define MPM_TIMER_CNTV_CVAL_HI	0x34
+#define MPM_TIMER_CNTV_CTL	0x3c
+#define MPM_TIMER_CTL_ENABLE	BIT(0)
+static void __iomem *mpm_timer_frame;
+
+static void mpm_cluster_timer_write(struct qcom_mpm_priv *priv)
+{
+	u32 lo = ~0U, hi = ~0U;
+
+	if (mpm_timer_frame &&
+	    (readl_relaxed(mpm_timer_frame + MPM_TIMER_CNTV_CTL) &
+	     MPM_TIMER_CTL_ENABLE)) {
+		lo = readl_relaxed(mpm_timer_frame + MPM_TIMER_CNTV_CVAL_LO);
+		hi = readl_relaxed(mpm_timer_frame + MPM_TIMER_CNTV_CVAL_HI);
+	}
+	writel_relaxed(lo, priv->base);
+	writel_relaxed(hi, priv->base + 4);
+}
+
+static int mpm_cluster_notify(struct notifier_block *nb, unsigned long action,
+			      void *data)
+{
+	switch (action) {
+	case GENPD_NOTIFY_PRE_OFF:
+		if (IS_ENABLED(CONFIG_MSM_RPM_SMD) && msm_rpm_busy())
+			return NOTIFY_BAD;
+		mpm_cluster_timer_write(mpm_cluster_priv);
+		if (mpm_pd_power_off(&mpm_cluster_priv->genpd))
+			return NOTIFY_BAD;
+		break;
+	}
+	return NOTIFY_OK;
+}
+
+static struct notifier_block mpm_cluster_nb = {
+	.notifier_call = mpm_cluster_notify,
+};
+
+static int __init mpm_cluster_hook_init(void)
+{
+	struct platform_device *pdev;
+	struct device_node *np;
+	int ret;
+
+	if (!mpm_cluster_priv)
+		return 0;
+
+	np = of_find_compatible_node(NULL, NULL, "arm,armv7-timer-mem");
+	if (np) {
+		struct device_node *fr;
+		u32 n;
+
+		for_each_available_child_of_node(np, fr) {
+			if (!of_property_read_u32(fr, "frame-number", &n) &&
+			    n == 0) {
+				mpm_timer_frame = of_iomap(fr, 0);
+				of_node_put(fr);
+				break;
+			}
+		}
+		of_node_put(np);
+	}
+	if (!mpm_timer_frame)
+		pr_warn("mpm: no timer frame, RPM gets no wakeup time\n");
+
+	np = of_find_compatible_node(NULL, NULL, "qcom,lpm-cluster-dev");
+	if (!np)
+		return 0;
+	pdev = of_find_device_by_node(np);
+	of_node_put(np);
+	if (!pdev) {
+		pr_err("mpm: no cluster device\n");
+		return -ENODEV;
+	}
+
+	ret = dev_pm_domain_attach(&pdev->dev, 0);
+	if (ret < 0) {
+		pr_err("mpm: cluster domain attach failed: %d\n", ret);
+		goto put;
+	}
+	pm_runtime_enable(&pdev->dev);
+
+	ret = dev_pm_genpd_add_notifier(&pdev->dev, &mpm_cluster_nb);
+	if (ret) {
+		pr_err("mpm: cluster notifier failed: %d\n", ret);
+		pm_runtime_disable(&pdev->dev);
+		dev_pm_domain_detach(&pdev->dev, false);
+		goto put;
+	}
+	pr_info("mpm: vMPM handshake on cluster power collapse\n");
+	return 0;
+put:
+	put_device(&pdev->dev);
+	return ret;
+}
+late_initcall_sync(mpm_cluster_hook_init);
+
 static bool gic_hwirq_is_mapped(struct mpm_gic_map *maps, int cnt, u32 hwirq)
 {
 	int i;
@@ -443,6 +549,7 @@ static int qcom_mpm_probe(struct platform_device *pdev, struct device_node *pare
 		return ret;
 	}
 
+
 	parent_domain = irq_find_host(parent);
 	if (!parent_domain) {
 		dev_err(dev, "failed to find MPM parent domain\n");
@@ -466,6 +573,7 @@ static int qcom_mpm_probe(struct platform_device *pdev, struct device_node *pare
 	if (ret)
 		goto remove_domain;
 
+	mpm_cluster_priv = priv;
 	return 0;
 
 remove_domain:
