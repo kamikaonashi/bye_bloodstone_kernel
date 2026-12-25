@@ -12060,6 +12060,15 @@ __bpf_kfunc struct task_struct *scx_bpf_cid_curr(s32 cid, const struct bpf_prog_
 	return rcu_dereference_all(cpu_rq(cpu)->donor);
 }
 
+/*
+ * Kept out of line: when clang splits @tid for the hash, the kfunc has no
+ * debug location for it at entry and pahole drops the function from the BTF.
+ */
+static noinline struct sched_ext_entity *scx_tid_lookup(u64 tid)
+{
+	return rhashtable_lookup(&scx_tid_hash, &tid, scx_tid_hash_params);
+}
+
 /**
  * scx_bpf_tid_to_task - Look up a task by its scx tid
  * @tid: task ID previously read from p->scx.tid
@@ -12081,7 +12090,7 @@ __bpf_kfunc struct task_struct *scx_bpf_tid_to_task(u64 tid)
 		return NULL;
 	}
 
-	scx = rhashtable_lookup(&scx_tid_hash, &tid, scx_tid_hash_params);
+	scx = scx_tid_lookup(tid);
 	if (!scx)
 		return NULL;
 
