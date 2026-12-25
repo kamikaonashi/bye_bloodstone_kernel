@@ -104,6 +104,12 @@ static int qcom_cpufreq_update_opp(struct device *cpu_dev,
 		return dev_pm_opp_add(cpu_dev, freq_hz, volt);
 
 	ret = dev_pm_opp_adjust_voltage(cpu_dev, freq_hz, volt, volt, volt);
+	if (ret == -ENODEV) {
+		/* Frequency missing from the OPP table */
+		dev_warn(cpu_dev, "freq=%lu kHz not in OPP table, no bw vote\n",
+			 freq_khz);
+		return dev_pm_opp_add(cpu_dev, freq_hz, volt);
+	}
 	if (ret) {
 		dev_err(cpu_dev, "Voltage update failed freq=%ld\n", freq_khz);
 		return ret;
