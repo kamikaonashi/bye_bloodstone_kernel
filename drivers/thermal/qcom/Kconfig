@@ -1,4 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-only
+config QTI_QMI_COOLING_DEVICE
+	tristate "QTI QMI cooling devices"
+	depends on OF && QRTR
+	select QCOM_QMI_HELPERS
+	help
+	  Qualcomm vendor Thermal Mitigation Device service cooling devices
+	  for modem, ADSP and CDSP. Uses qcom,qmi-cooling-devices DT nodes.
+
 config QCOM_TSENS
 	tristate "Qualcomm TSENS Temperature Alarm"
 	depends on NVMEM_QCOM_QFPROM
