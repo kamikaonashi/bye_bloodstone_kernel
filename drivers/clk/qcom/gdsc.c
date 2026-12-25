@@ -505,7 +505,7 @@ static int gdsc_init(struct gdsc *sc)
 	} else if (sc->flags & ALWAYS_ON) {
 		/* If ALWAYS_ON GDSCs are not ON, turn them ON */
 		ret = gdsc_enable(&sc->pd);
-		if (ret)
+		if (ret && !(sc->flags & VOTABLE))
 			return ret;
 		on = true;
 	}
