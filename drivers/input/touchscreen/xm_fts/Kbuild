@@ -1,0 +1,22 @@
+# Focaltech FT3519T touchscreen for Xiaomi moonstone (SM6375 "blair").
+#
+# Out-of-tree module, ported from the moonstone 5.4 kernel
+# (drivers/input/touchscreen/FT3519T). Object names are kept from 5.4; only
+# the module name is prefixed with xm_ to avoid a collision with any in-tree
+# or MMI focaltech module.
+
+obj-$(CONFIG_TOUCHSCREEN_XM_FTS) := xm_fts_3519t.o
+
+xm_fts_3519t-y := focaltech_core.o \
+		  focaltech_ex_fun.o \
+		  focaltech_ex_mode.o \
+		  focaltech_gesture.o \
+		  focaltech_esdcheck.o \
+		  focaltech_point_report_check.o \
+		  focaltech_flash.o \
+		  focaltech_flash/focaltech_upgrade_ft3519t.o \
+		  focaltech_flash/focaltech_upgrade_ft3658u.o \
+		  focaltech_i2c.o
+
+ccflags-y += -I$(src) -I$(src)/focaltech_flash
+ccflags-y += -Wno-error

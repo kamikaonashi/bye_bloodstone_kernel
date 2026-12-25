@@ -1414,4 +1414,8 @@ config TOUCHSCREEN_HIMAX_HX83112B
 	  To compile this driver as a module, choose M here: the
 	  module will be called himax_hx83112b.
 
+config TOUCHSCREEN_XM_FTS
+	bool "Focaltech FT3519T (Xiaomi moonstone)"
+	depends on I2C
+
 endif
